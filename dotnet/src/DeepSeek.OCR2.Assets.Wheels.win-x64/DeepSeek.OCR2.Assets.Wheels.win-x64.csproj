@@ -10,8 +10,10 @@
     <NoWarn>$(NoWarn);NU5128</NoWarn>
 
     <PackageId>DeepSeek.OCR2.Assets.Wheels.win-x64</PackageId>
-    <Title>DeepSeek OCR2 Bundled Wheels (win-x64)</Title>
-    <Description>Bundled offline wheels/torch for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
+    <Title>DeepSeek OCR2 Offline Wheels (win-x64)</Title>
+    <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled offline wheels/torch for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for DeepSeek.OCR2 (win-x64) offline wheels (torch and Python dependencies). This build ships the copy-through targets only, without wheel files; the local runner installs Python dependencies at first run when no offline wheels are present. A build packed with prepared assets ships the wheel content in this package instead.</Description>
     <PackageTags>deepseek;ocr;python;torch;wheels;offline;win-x64</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -31,7 +33,7 @@
     <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
   </ItemGroup>
 
-  <ItemGroup Condition="Exists('..\DeepSeek.OCR2\Bundled\wheels\win-x64')">
+  <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
     <None Include="..\DeepSeek.OCR2\Bundled\wheels\win-x64\**\*"
           Pack="true"
           PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\wheels\win-x64\%(RecursiveDir)%(Filename)%(Extension)" />

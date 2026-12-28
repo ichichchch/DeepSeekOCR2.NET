@@ -11,8 +11,10 @@
     <NoDefaultExcludes>true</NoDefaultExcludes>
 
     <PackageId>DeepSeek.OCR2.Assets.Python.win-x64</PackageId>
-    <Title>DeepSeek OCR2 Bundled Python Runtime (win-x64)</Title>
-    <Description>Bundled Python runtime for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
+    <Title>DeepSeek OCR2 Python Runtime (win-x64)</Title>
+    <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled Python runtime for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek.OCR2 (win-x64) Python runtime. This build ships the copy-through targets only, without runtime files; the local runner bootstraps a Python runtime at first run when none is present. A build packed with prepared assets ships the embedded runtime content in this package instead.</Description>
     <PackageTags>deepseek;ocr;python;runtime;offline;win-x64</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -32,7 +34,7 @@
     <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
   </ItemGroup>
 
-  <ItemGroup Condition="Exists('..\DeepSeek.OCR2\Bundled\python\win-x64')">
+  <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
     <None Include="..\DeepSeek.OCR2\Bundled\python\win-x64\**\*"
           Pack="true"
           PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\python\win-x64\%(RecursiveDir)%(Filename)%(Extension)" />
