@@ -24,7 +24,7 @@ if (-not $DryRun -and [string]::IsNullOrWhiteSpace($ApiKey)) {
   throw "ApiKey is required. Pass -ApiKey or set NUGET_API_KEY. If you used system/user environment variables (or setx), restart the terminal/VS; for the current PowerShell session: `$env:NUGET_API_KEY='...'."
 }
 
-$packages = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.nupkg" -ErrorAction SilentlyContinue | Where-Object {
+$packages = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.nupkg" -ErrorAction SilentlyContinue | Sort-Object FullName -Unique | Where-Object {
   $_.Extension -eq ".nupkg" -and
   ($IncludeBundled -or $_.Name -notlike "DeepSeek.OCR2.Bundled.*") -and
   $_.Name -notlike "DeepSeek.OCR2.Full.*" -and
@@ -47,7 +47,7 @@ foreach ($pkg in $packages) {
   }
 }
 
-$snupkgs = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.snupkg" -ErrorAction SilentlyContinue | Where-Object {
+$snupkgs = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.snupkg" -ErrorAction SilentlyContinue | Sort-Object FullName -Unique | Where-Object {
   $_.Extension -eq ".snupkg" -and
   ([string]::IsNullOrWhiteSpace($Version) -or $_.Name -like "*.$Version.snupkg") -and
   (Test-PackageSelected $_.BaseName $PackageIds)
