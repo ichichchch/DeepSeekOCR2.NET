@@ -10,7 +10,6 @@
     <IncludeBundledAssets>false</IncludeBundledAssets>
 
     <PackageId>DeepSeek.OCR2.Core</PackageId>
-    <Version>0.3.9</Version>
     <Title>DeepSeek OCR2 .NET Wrapper</Title>
     <Authors>ichi</Authors>
     <Company>ichi</Company>
@@ -31,16 +30,11 @@
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
-- Add Python process output callback for real-time progress feedback (stdout/stderr streaming with tqdm support)
-- Reduce client request memory spike by avoiding large intermediate JSON/base64 strings
-- Fix offline wheels auto-detection (avoid --no-index when only placeholder exists)
-- Fix CPU mode where upstream infer may still call .cuda() (redirect CUDA calls to CPU)
-- Always overwrite extracted local server script to avoid stale cached behavior
-- Add one-click API (DeepSeekOcr2/DeepSeekOcr2Session)
-- Add netstandard2.0 target framework
-- Add Windows auto Python+pIP bootstrap (portable python download)
-- Fix Windows embeddable Python missing venv (fallback to non-venv pip installs)
-- Add config template as contentFiles with copy-to-output
+- Fix orphan Python processes on startup failure/cancellation; stream pip progress to OutputDataReceived
+- Serialize concurrent inference and clean up temporary output directories
+- Cache Python dependency bootstrap via stamp file to avoid redundant pip runs
+- Add WarmupOnStart option to preload model before StartAsync returns
+- Unify package versions and upgrade SourceLink to remove NU1902 advisory warning
     </PackageReleaseNotes>
 
     <IsPackable>true</IsPackable>
@@ -69,7 +63,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.111" PrivateAssets="All" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">

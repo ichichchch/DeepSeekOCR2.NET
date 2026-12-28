@@ -48,9 +48,9 @@ Console.WriteLine(result.Text);
 
 ### 4. 支持的输入格式
 
-- 图片文件：JPG, PNG, BMP 等常见格式
-- PDF 文件：支持多页 PDF
-- Base64 数据：可直接传入 Base64 编码的图像数据
+- 图片文件：JPG、PNG、BMP、GIF、WebP、TIFF 等常见格式
+- 图像字节：通过 `DeepSeekOcr2Request.ImageBytes` 直接传入图像字节
+- 如需识别 PDF：请先将每页转换为图片再逐页调用（不直接支持传入 PDF 文件）
 
 ## 高级用法
 
@@ -72,10 +72,9 @@ foreach (var file in files)
 ```csharp
 var options = new DeepSeekOcr2LocalServerOptions
 {
-    // 设置 GPU 设备（如需要）
-    // DeviceId = 0,
-    
-    // 其他配置选项
+    Device = "cuda",         // 使用 GPU（默认 "cpu"，CUDA 需安装对应依赖）
+    DType = "float16",       // GPU 下可降低显存占用
+    WarmupOnStart = true,    // 会话创建时先预热模型，后续首次识别不卡顿
 };
 
 await using var session = await DeepSeekOcr2.CreateSessionAsync(options);

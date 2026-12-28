@@ -1,6 +1,7 @@
 param(
   [string]$Configuration = "Release",
   [string]$Output = "artifacts",
+  [string]$Version = "",
   [switch]$PrepareBundledAssets,
   [switch]$PackBundled,
   [switch]$FastPack,
@@ -17,44 +18,49 @@ param(
   [switch]$SkipModel
 )
 
+$ErrorActionPreference = "Stop"
+
 Push-Location $PSScriptRoot
 try {
 
 if ($PrepareBundledAssets) {
-  $bundleScript = Join-Path $PSScriptRoot "bundle\\prepare-bundled-assets.ps1"
+  $bundleScript = Join-Path $PSScriptRoot "bundle\prepare-bundled-assets.ps1"
   & $bundleScript -PythonVersion $PythonVersion -TorchPreset $TorchPreset -ModelId $ModelId -SkipTorch:$SkipTorch -SkipModel:$SkipModel
+  if (-not $?) {
+    throw "prepare-bundled-assets.ps1 failed"
+  }
 }
 
-$packCommonArgs = @("-c", $Configuration, "-o", ".\\$Output")
-$packFastArgs = @()
+$packCommonArgs = @("-c", $Configuration, "-o", ".\$Output")
 if ($FastPack) {
-  $packFastArgs = @("-p:NoPackageAnalysis=true", "-p:PackageCompressionLevel=NoCompression")
+  $packCommonArgs += @("-p:NoPackageAnalysis=true", "-p:PackageCompressionLevel=NoCompression")
+}
+if (-not [string]::IsNullOrWhiteSpace($Version)) {
+  $packCommonArgs += "-p:Version=$Version"
 }
 
-dotnet pack .\src\DeepSeek.OCR2\DeepSeek.OCR2.csproj @packCommonArgs @packFastArgs
-
+$projects = @(".\src\DeepSeek.OCR2\DeepSeek.OCR2.csproj")
 if ($PackBundled) {
-  dotnet pack .\src\DeepSeek.OCR2.Bundled\DeepSeek.OCR2.Bundled.csproj @packCommonArgs @packFastArgs
+  $projects += ".\src\DeepSeek.OCR2.Bundled\DeepSeek.OCR2.Bundled.csproj"
 }
-
-$skipAssetsPython = $SkipAssets -or $SkipAssetsPython
-$skipAssetsWheels = $SkipAssets -or $SkipAssetsWheels
-$skipAssetsModel = $SkipAssets -or $SkipAssetsModel
-
-if (-not $skipAssetsPython) {
-  dotnet pack .\src\DeepSeek.OCR2.Assets.Python.win-x64\DeepSeek.OCR2.Assets.Python.win-x64.csproj @packCommonArgs @packFastArgs
+if (-not ($SkipAssets -or $SkipAssetsPython)) {
+  $projects += ".\src\DeepSeek.OCR2.Assets.Python.win-x64\DeepSeek.OCR2.Assets.Python.win-x64.csproj"
 }
-
-if (-not $skipAssetsWheels) {
-  dotnet pack .\src\DeepSeek.OCR2.Assets.Wheels.win-x64\DeepSeek.OCR2.Assets.Wheels.win-x64.csproj @packCommonArgs @packFastArgs
+if (-not ($SkipAssets -or $SkipAssetsWheels)) {
+  $projects += ".\src\DeepSeek.OCR2.Assets.Wheels.win-x64\DeepSeek.OCR2.Assets.Wheels.win-x64.csproj"
 }
-
-if (-not $skipAssetsModel) {
-  dotnet pack .\src\DeepSeek.OCR2.Assets.Model\DeepSeek.OCR2.Assets.Model.csproj @packCommonArgs @packFastArgs
+if (-not ($SkipAssets -or $SkipAssetsModel)) {
+  $projects += ".\src\DeepSeek.OCR2.Assets.Model\DeepSeek.OCR2.Assets.Model.csproj"
 }
-
 if (-not $SkipMeta) {
-  dotnet pack .\src\DeepSeek.OCR2.Meta\DeepSeek.OCR2.Meta.csproj @packCommonArgs @packFastArgs
+  $projects += ".\src\DeepSeek.OCR2.Meta\DeepSeek.OCR2.Meta.csproj"
+}
+
+foreach ($proj in $projects) {
+  dotnet pack $proj @packCommonArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "dotnet pack failed: $proj (exit $LASTEXITCODE)"
+  }
 }
 
 }

@@ -1,20 +1,29 @@
 {
-  "DeepSeekOcr2": {
+  "_note": "DeepSeekOcr2LocalServerOptions 默认值参考模板，随包拷贝到输出目录仅作文档用途，不会被运行时自动加载。TimeSpan 字段使用 TimeSpan.Parse 可解析的 hh:mm:ss 格式。",
+  "DeepSeekOcr2LocalServerOptions": {
     "PythonExecutablePath": "",
     "AutoSetupPython": true,
     "PythonRuntimeVersion": "3.10.11",
+    "PythonRuntimeDirectory": null,
     "EnsureVenv": true,
+    "VenvDirectory": null,
     "TorchInstallPreset": "Cpu",
     "OfflineWheelDirectory": null,
     "PreferOfflineWheels": false,
+    "TorchVersion": "2.6.0",
+    "TorchVisionVersion": "0.21.0",
+    "TorchAudioVersion": "2.6.0",
+    "PipInstallArguments": [],
+    "Host": "127.0.0.1",
+    "Port": 0,
     "ModelName": "deepseek-ai/DeepSeek-OCR-2",
     "Device": "cpu",
     "DType": "float32",
     "AttnImpl": "sdpa",
-    "Host": "127.0.0.1",
-    "Port": 0,
-    "StartupTimeoutSeconds": 120,
-    "OcrRequestTimeoutSeconds": 1800,
-    "BootstrapDownloadTimeoutSeconds": 1800
+    "WorkingDirectory": null,
+    "StartupTimeout": "00:02:00",
+    "OcrRequestTimeout": "00:30:00",
+    "WarmupOnStart": false,
+    "BootstrapDownloadTimeout": "00:30:00"
   }
 }

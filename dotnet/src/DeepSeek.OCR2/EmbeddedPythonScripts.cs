@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 
 namespace DeepSeek.OCR2;
 
@@ -12,28 +13,7 @@ internal static class EmbeddedPythonScripts
 
     public static string ExtractServerScript(string targetDirectory)
     {
-        if (string.IsNullOrWhiteSpace(targetDirectory))
-            throw new ArgumentException("Target directory is required.", nameof(targetDirectory));
-
-        Directory.CreateDirectory(targetDirectory);
-
-        var targetPath = Path.Combine(targetDirectory, ServerFileName);
-
-        var assembly = typeof(EmbeddedPythonScripts).GetTypeInfo().Assembly;
-        var resourceName = assembly
-            .GetManifestResourceNames()
-            .FirstOrDefault(n => n.EndsWith($".Python.{ServerFileName}", StringComparison.Ordinal));
-
-        if (resourceName is null)
-            throw new InvalidOperationException($"Embedded resource not found: {ServerFileName}");
-
-        using var stream = assembly.GetManifestResourceStream(resourceName);
-        if (stream is null)
-            throw new InvalidOperationException($"Failed to open embedded resource: {resourceName}");
-
-        using var file = File.Create(targetPath);
-        stream.CopyTo(file);
-        return targetPath;
+        return ExtractFile(targetDirectory, ServerFileName);
     }
 
     public static string ExtractRuntimeRequirements(string targetDirectory)
@@ -60,12 +40,54 @@ internal static class EmbeddedPythonScripts
         if (resourceName is null)
             throw new InvalidOperationException($"Embedded resource not found: {fileName}");
 
-        using var stream = assembly.GetManifestResourceStream(resourceName);
-        if (stream is null)
-            throw new InvalidOperationException($"Failed to open embedded resource: {resourceName}");
+        byte[] content;
+        using (var stream = assembly.GetManifestResourceStream(resourceName))
+        {
+            if (stream is null)
+                throw new InvalidOperationException($"Failed to open embedded resource: {resourceName}");
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            content = ms.ToArray();
+        }
 
-        using var file = File.Create(targetPath);
-        stream.CopyTo(file);
+        try
+        {
+            if (File.Exists(targetPath) && content.SequenceEqual(File.ReadAllBytes(targetPath)))
+                return targetPath;
+        }
+        catch (IOException)
+        {
+        }
+
+        var tmpPath = Path.Combine(targetDirectory, $".{fileName}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllBytes(tmpPath, content);
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Copy(tmpPath, targetPath, overwrite: true);
+                    break;
+                }
+                catch (IOException) when (attempt < 10)
+                {
+                    Thread.Sleep(100);
+                }
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                    File.Delete(tmpPath);
+            }
+            catch
+            {
+            }
+        }
+
         return targetPath;
     }
 }

@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -29,10 +27,10 @@ internal static class PythonRuntimeBootstrapper
         }
 
         if (!options.AutoSetupPython)
-            throw new InvalidOperationException("Python executable was not found. Install Python 3.10+ or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.");
+            throw new InvalidOperationException("Python 3.10+ was not found. Install Python 3.10+ or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.");
 
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            throw new InvalidOperationException("Python executable was not found. Install Python 3.10+ or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.");
+            throw new InvalidOperationException("Python 3.10+ was not found. Install Python 3.10+ or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.");
 
         return await EnsurePortablePythonOnWindowsAsync(options, cancellationToken).ConfigureAwait(false);
     }
@@ -47,23 +45,17 @@ internal static class PythonRuntimeBootstrapper
     {
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = pythonExe,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            };
-
-            ProcessUtil.AddArguments(psi, new[] { "--version" });
-
-            using var process = new Process { StartInfo = psi };
-            if (!process.Start())
-                return false;
-
-            await ProcessUtil.WaitForExitAsync(process, cancellationToken).ConfigureAwait(false);
-            return process.ExitCode == 0;
+            var result = await ProcessUtil.RunPythonAsync(
+                pythonExe,
+                string.Empty,
+                new[] { "-c", "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" },
+                outputCallback: null,
+                cancellationToken).ConfigureAwait(false);
+            return result.ExitCode == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
@@ -90,18 +82,36 @@ internal static class PythonRuntimeBootstrapper
         {
             var zipName = $"python-{version}-embed-amd64.zip";
             var zipPath = Path.Combine(runtimeDir, zipName);
-            if (!File.Exists(zipPath))
+            if (!File.Exists(zipPath) || !IsValidZip(zipPath))
             {
                 var url = new Uri($"https://www.python.org/ftp/python/{version}/{zipName}");
-                await DownloadAsync(url, zipPath, options.BootstrapDownloadTimeout, cancellationToken).ConfigureAwait(false);
+                await ProcessUtil.DownloadFileAsync(url, zipPath, options.BootstrapDownloadTimeout, cancellationToken).ConfigureAwait(false);
             }
 
             ExtractZipOverwrite(zipPath, runtimeDir);
         }
 
         PatchEmbeddedPythonPth(runtimeDir);
-        await PythonPipBootstrapper.EnsurePipAsync(pythonExe, runtimeDir, options.BootstrapDownloadTimeout, cancellationToken).ConfigureAwait(false);
+        await PythonPipBootstrapper.EnsurePipAsync(
+            pythonExe,
+            runtimeDir,
+            options.BootstrapDownloadTimeout,
+            options.OutputDataReceived,
+            cancellationToken).ConfigureAwait(false);
         return pythonExe;
+    }
+
+    private static bool IsValidZip(string zipPath)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(zipPath);
+            return archive.Entries.Count > 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static void PatchEmbeddedPythonPth(string runtimeDir)
@@ -134,19 +144,22 @@ internal static class PythonRuntimeBootstrapper
         else
             lines.Add("import site");
 
-        File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n", Encoding.UTF8);
+        File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n", new UTF8Encoding(false));
     }
 
     private static void ExtractZipOverwrite(string zipPath, string targetDir)
     {
         using var archive = ZipFile.OpenRead(zipPath);
+        var fullTargetDir = Path.GetFullPath(targetDir);
+        if (!fullTargetDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+            fullTargetDir += Path.DirectorySeparatorChar;
+
         foreach (var entry in archive.Entries)
         {
             if (string.IsNullOrWhiteSpace(entry.FullName))
                 continue;
 
             var destinationPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
-            var fullTargetDir = Path.GetFullPath(targetDir);
             if (!destinationPath.StartsWith(fullTargetDir, StringComparison.OrdinalIgnoreCase))
                 continue;
 
@@ -161,21 +174,5 @@ internal static class PythonRuntimeBootstrapper
             using var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
             entryStream.CopyTo(fileStream);
         }
-    }
-
-    private static async Task DownloadAsync(Uri url, string targetPath, TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        using var http = new HttpClient();
-        http.Timeout = timeout <= TimeSpan.Zero ? Timeout.InfiniteTimeSpan : timeout;
-        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-
-#if NET6_0_OR_GREATER
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-#else
-        using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-#endif
-        using var file = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await stream.CopyToAsync(file, 81920, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,6 +50,23 @@ sealed class Program
 
     public static async Task Main()
     {
+        await TestClientContractAsync();
+        Console.WriteLine("PASS contract");
+
+        var hasPython = await ProbePythonAsync();
+        if (!hasPython)
+        {
+            Console.WriteLine("SKIP python integration tests (python 3.10+ not on PATH)");
+            return;
+        }
+
+        await TestFakeServerIntegrationAsync();
+        await TestStartupCancellationKillsProcessAsync();
+        Console.WriteLine("ALL PASS");
+    }
+
+    private static async Task TestClientContractAsync()
+    {
         using var httpClient = new HttpClient(new CaptureHandler())
         {
             BaseAddress = new Uri("http://localhost/"),
@@ -64,7 +84,172 @@ sealed class Program
 
         if (result.Text != "ok")
             throw new InvalidOperationException($"Unexpected result: {result.Text}");
+    }
 
-        Console.WriteLine("PASS");
+    private static async Task<bool> ProbePythonAsync()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("python", "-c \"import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = Process.Start(psi);
+            if (p is null) return false;
+            await p.WaitForExitAsync();
+            return p.ExitCode == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static async Task TestFakeServerIntegrationAsync()
+    {
+        Environment.SetEnvironmentVariable("DEEPSEEK_OCR2_FAKE", "1");
+        Environment.SetEnvironmentVariable("DEEPSEEK_OCR2_FAKE_DELAY_MS", "150");
+
+        var root = Path.Combine(Path.GetTempPath(), "deepseek-ocr2-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var receivedLines = new ConcurrentQueue<string>();
+        var firstCallbackDone = 0;
+        var customOutDir = Path.Combine(root, "custom-out");
+
+        try
+        {
+            await using var session = await DeepSeekOcr2.CreateSessionAsync(new DeepSeekOcr2LocalServerOptions
+            {
+                PythonExecutablePath = "python",
+                EnsureVenv = false,
+                WorkingDirectory = root,
+                WarmupOnStart = true,
+                OutputDataReceived = (line, isErr) =>
+                {
+                    receivedLines.Enqueue($"{isErr}:{line}");
+                    if (Interlocked.Exchange(ref firstCallbackDone, 1) == 0)
+                        throw new InvalidOperationException("Simulated user callback failure");
+                },
+            });
+
+            if (receivedLines.IsEmpty)
+                throw new InvalidOperationException("Expected server startup output on callback.");
+
+            var tasks = Enumerable.Range(0, 6).Select(i => session.Client.RecognizeAsync(new DeepSeekOcr2Request
+            {
+                ImageBytes = new byte[] { 1, 2, 3, 4 },
+                Prompt = $"request-{i}",
+            })).ToArray();
+
+            var sw = Stopwatch.StartNew();
+            var results = await Task.WhenAll(tasks);
+            sw.Stop();
+
+            for (var i = 0; i < results.Length; i++)
+            {
+                if (results[i].Text != $"request-{i}")
+                    throw new InvalidOperationException($"Response cross-talk or wrong text: expected request-{i}, got '{results[i].Text}'.");
+                if (results[i].OutputDirectory is not null || results[i].OutputFiles.Count != 0)
+                    throw new InvalidOperationException("Temporary output directory was not cleaned up for non-persisted request.");
+            }
+
+            if (sw.ElapsedMilliseconds < 600)
+                throw new InvalidOperationException($"Concurrent infer did not serialize (6x150ms finished in {sw.ElapsedMilliseconds}ms).");
+
+            var leftoverDirs = Directory.GetDirectories(Path.GetTempPath(), "deepseek-ocr2-*");
+            if (leftoverDirs.Length != 0)
+            {
+                // Temp dirs from before this run could exist; verify none were created during our non-persisted calls by checking timestamps.
+                var freshLeftovers = leftoverDirs.Where(d => Directory.GetCreationTimeUtc(d) >= swStartGlobal).ToArray();
+                if (freshLeftovers.Length != 0)
+                    throw new InvalidOperationException($"Leaked temp output dirs: {string.Join(", ", freshLeftovers)}");
+            }
+
+            var persisted = await session.Client.RecognizeAsync(new DeepSeekOcr2Request
+            {
+                ImageBytes = new byte[] { 1, 2, 3 },
+                Prompt = "persist-me",
+                SaveResults = true,
+            });
+            if (string.IsNullOrEmpty(persisted.OutputDirectory) || !persisted.OutputFiles.Contains("result.mmd"))
+                throw new InvalidOperationException("Expected saved result.mmd when SaveResults=true.");
+            if (!File.Exists(Path.Combine(persisted.OutputDirectory!, "result.mmd")))
+                throw new InvalidOperationException("Saved result.mmd missing on disk.");
+            Directory.Delete(persisted.OutputDirectory!, recursive: true);
+
+            await session.Client.RecognizeAsync(new DeepSeekOcr2Request
+            {
+                ImageBytes = new byte[] { 1, 2, 3 },
+                Prompt = "stale-seed",
+                OutputDirectory = customOutDir,
+                SaveResults = true,
+            });
+            var staleCheck = await session.Client.RecognizeAsync(new DeepSeekOcr2Request
+            {
+                ImageBytes = new byte[] { 1, 2, 3 },
+                Prompt = "stale-check",
+                OutputDirectory = customOutDir,
+                SaveResults = false,
+            });
+            if (staleCheck.OutputFiles.Count != 0)
+                throw new InvalidOperationException("Stale result.mmd reported for save_results=false request.");
+
+            Console.WriteLine($"PASS fake server integration (6 concurrent infer serialized in {sw.ElapsedMilliseconds}ms)");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DEEPSEEK_OCR2_FAKE", null);
+            Environment.SetEnvironmentVariable("DEEPSEEK_OCR2_FAKE_DELAY_MS", null);
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
+    private static readonly DateTime swStartGlobal = DateTime.UtcNow;
+
+    private static async Task TestStartupCancellationKillsProcessAsync()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "deepseek-ocr2-cancel-test-" + Guid.NewGuid().ToString("N"));
+        var beforePids = Process.GetProcessesByName("python").Select(p => p.Id).ToHashSet();
+
+        try
+        {
+            using var cts = new CancellationTokenSource(150);
+            var cancelled = false;
+            try
+            {
+                await DeepSeekOcr2.CreateSessionAsync(new DeepSeekOcr2LocalServerOptions
+                {
+                    PythonExecutablePath = "python",
+                    EnsureVenv = false,
+                    WorkingDirectory = root,
+                    StartupTimeout = TimeSpan.FromSeconds(30),
+                }, cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+
+            if (!cancelled)
+                throw new InvalidOperationException("Expected startup cancellation.");
+
+            await Task.Delay(1000);
+            var leaked = Process.GetProcessesByName("python").Where(p => !beforePids.Contains(p.Id)).ToArray();
+            if (leaked.Length != 0)
+            {
+                foreach (var p in leaked)
+                {
+                    try { p.Kill(true); } catch { }
+                }
+                throw new InvalidOperationException($"Orphan python process survived cancelled startup (PID {string.Join(",", leaked.Select(p => p.Id))}).");
+            }
+
+            Console.WriteLine("PASS startup cancellation kills python process");
+        }
+        finally
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); } catch { }
+        }
     }
 }

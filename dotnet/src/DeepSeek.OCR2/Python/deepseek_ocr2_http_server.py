@@ -1,8 +1,12 @@
+from __future__ import annotations
+
 import argparse
 import base64
 import json
 import os
+import shutil
 import tempfile
+import threading
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,6 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 _TOKENIZER = None
 _MODEL = None
+_MODEL_LOCK = threading.Lock()
+_INFER_LOCK = threading.Lock()
 
 
 def _canonical_device(device: str | None) -> str:
@@ -58,24 +64,25 @@ def _patch_torch_device_redirection(torch, target_device: str, force_dtype=None)
 
     if tensor_to is not None and not hasattr(torch.Tensor.to, "_deepseek_ocr2_patched"):
         def _tensor_to(self, *args, **kwargs):
-            if target.type == "cpu" and args:
-                a0 = args[0]
-                if isinstance(a0, str) and a0.lower().startswith("cuda"):
-                    args = (target,) + tuple(args[1:])
-                elif isinstance(a0, torch.device) and a0.type == "cuda":
-                    args = (target,) + tuple(args[1:])
-                elif isinstance(a0, torch.dtype):
-                    args = (_rewrite_dtype(a0),) + tuple(args[1:])
-                elif len(args) >= 2 and isinstance(args[1], torch.dtype):
-                    args = (args[0], _rewrite_dtype(args[1])) + tuple(args[2:])
-            if target.type == "cpu" and "device" in kwargs:
-                d = kwargs.get("device")
-                if isinstance(d, str) and d.lower().startswith("cuda"):
-                    kwargs["device"] = target
-                elif isinstance(d, torch.device) and d.type == "cuda":
-                    kwargs["device"] = target
-            if target.type == "cpu" and "dtype" in kwargs:
-                kwargs["dtype"] = _rewrite_dtype(kwargs.get("dtype"))
+            if target.type == "cpu":
+                if args:
+                    a0 = args[0]
+                    if isinstance(a0, str) and a0.lower().startswith("cuda"):
+                        args = (target,) + tuple(args[1:])
+                    elif isinstance(a0, torch.device) and a0.type == "cuda":
+                        args = (target,) + tuple(args[1:])
+                    if args and isinstance(args[0], torch.dtype):
+                        args = (_rewrite_dtype(args[0]),) + tuple(args[1:])
+                    elif len(args) >= 2 and isinstance(args[1], torch.dtype):
+                        args = (args[0], _rewrite_dtype(args[1])) + tuple(args[2:])
+                if "device" in kwargs:
+                    d = kwargs.get("device")
+                    if isinstance(d, str) and d.lower().startswith("cuda"):
+                        kwargs["device"] = target
+                    elif isinstance(d, torch.device) and d.type == "cuda":
+                        kwargs["device"] = target
+                if "dtype" in kwargs:
+                    kwargs["dtype"] = _rewrite_dtype(kwargs.get("dtype"))
             return tensor_to(self, *args, **kwargs)
         _tensor_to._deepseek_ocr2_patched = True
         _tensor_to._deepseek_ocr2_original = tensor_to
@@ -83,24 +90,25 @@ def _patch_torch_device_redirection(torch, target_device: str, force_dtype=None)
 
     if module_to is not None and not hasattr(torch.nn.Module.to, "_deepseek_ocr2_patched"):
         def _module_to(self, *args, **kwargs):
-            if target.type == "cpu" and args:
-                a0 = args[0]
-                if isinstance(a0, str) and a0.lower().startswith("cuda"):
-                    args = (target,) + tuple(args[1:])
-                elif isinstance(a0, torch.device) and a0.type == "cuda":
-                    args = (target,) + tuple(args[1:])
-                elif isinstance(a0, torch.dtype):
-                    args = (_rewrite_dtype(a0),) + tuple(args[1:])
-                elif len(args) >= 2 and isinstance(args[1], torch.dtype):
-                    args = (args[0], _rewrite_dtype(args[1])) + tuple(args[2:])
-            if target.type == "cpu" and "device" in kwargs:
-                d = kwargs.get("device")
-                if isinstance(d, str) and d.lower().startswith("cuda"):
-                    kwargs["device"] = target
-                elif isinstance(d, torch.device) and d.type == "cuda":
-                    kwargs["device"] = target
-            if target.type == "cpu" and "dtype" in kwargs:
-                kwargs["dtype"] = _rewrite_dtype(kwargs.get("dtype"))
+            if target.type == "cpu":
+                if args:
+                    a0 = args[0]
+                    if isinstance(a0, str) and a0.lower().startswith("cuda"):
+                        args = (target,) + tuple(args[1:])
+                    elif isinstance(a0, torch.device) and a0.type == "cuda":
+                        args = (target,) + tuple(args[1:])
+                    if args and isinstance(args[0], torch.dtype):
+                        args = (_rewrite_dtype(args[0]),) + tuple(args[1:])
+                    elif len(args) >= 2 and isinstance(args[1], torch.dtype):
+                        args = (args[0], _rewrite_dtype(args[1])) + tuple(args[2:])
+                if "device" in kwargs:
+                    d = kwargs.get("device")
+                    if isinstance(d, str) and d.lower().startswith("cuda"):
+                        kwargs["device"] = target
+                    elif isinstance(d, torch.device) and d.type == "cuda":
+                        kwargs["device"] = target
+                if "dtype" in kwargs:
+                    kwargs["dtype"] = _rewrite_dtype(kwargs.get("dtype"))
             return module_to(self, *args, **kwargs)
         _module_to._deepseek_ocr2_patched = True
         _module_to._deepseek_ocr2_original = module_to
@@ -143,11 +151,26 @@ def _patch_torch_device_redirection(torch, target_device: str, force_dtype=None)
         torch.nn.Module.bfloat16 = _module_bfloat16
 
 
+def _is_attn_impl_error(ex: Exception) -> bool:
+    if isinstance(ex, TypeError):
+        return True
+    msg = str(ex).lower()
+    return any(k in msg for k in ("attn", "attention", "flash"))
+
+
 def _load_model(model_name: str, device: str, dtype: str, attn_impl: str | None):
     global _TOKENIZER, _MODEL
     if _TOKENIZER is not None and _MODEL is not None:
         return _TOKENIZER, _MODEL
 
+    with _MODEL_LOCK:
+        if _TOKENIZER is not None and _MODEL is not None:
+            return _TOKENIZER, _MODEL
+        return _load_model_locked(model_name, device, dtype, attn_impl)
+
+
+def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str | None):
+    global _TOKENIZER, _MODEL
     fake = os.getenv("DEEPSEEK_OCR2_FAKE", "").strip().lower()
     if fake in ("1", "true", "yes", "on"):
         class _FakeTokenizer:
@@ -167,11 +190,22 @@ def _load_model(model_name: str, device: str, dtype: str, attn_impl: str | None)
                 return self
 
             def infer(self, tokenizer, prompt="", image_file="", output_path="", base_size=1024, image_size=768, crop_mode=True, save_results=False, **kwargs):
+                if not os.path.isfile(image_file):
+                    raise FileNotFoundError(image_file)
+                delay_ms = int(os.getenv("DEEPSEEK_OCR2_FAKE_DELAY_MS", "0") or "0")
+                if delay_ms > 0:
+                    time.sleep(delay_ms / 1000.0)
+                if save_results and output_path:
+                    os.makedirs(output_path, exist_ok=True)
+                    with open(os.path.join(output_path, "result.mmd"), "w", encoding="utf-8") as f:
+                        f.write(prompt)
                 return {"text": prompt or "<image>\nFree OCR."}
 
-        _TOKENIZER = _FakeTokenizer()
-        _MODEL = _FakeModel()
-        return _TOKENIZER, _MODEL
+        tokenizer = _FakeTokenizer()
+        model = _FakeModel()
+        _TOKENIZER = tokenizer
+        _MODEL = model
+        return tokenizer, model
 
     from transformers import AutoModel, AutoTokenizer
     import torch
@@ -182,42 +216,57 @@ def _load_model(model_name: str, device: str, dtype: str, attn_impl: str | None)
         os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
         _patch_torch_device_redirection(torch, "cpu", force_dtype=torch.float32)
 
-    _TOKENIZER = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+
+    torch_dtype = torch.float32
+    if device == "cuda":
+        if dtype == "bfloat16":
+            torch_dtype = torch.bfloat16
+        elif dtype == "float16":
+            torch_dtype = torch.float16
 
     model_kwargs = {
         "trust_remote_code": True,
         "use_safetensors": True,
+        "torch_dtype": torch_dtype,
     }
     if attn_impl:
         model_kwargs["_attn_implementation"] = attn_impl
 
     try:
-        _MODEL = AutoModel.from_pretrained(model_name, **model_kwargs)
-    except Exception:
+        model = AutoModel.from_pretrained(model_name, **model_kwargs)
+    except Exception as ex:
+        if not attn_impl or not _is_attn_impl_error(ex):
+            raise
         model_kwargs.pop("_attn_implementation", None)
-        _MODEL = AutoModel.from_pretrained(model_name, **model_kwargs)
+        model = AutoModel.from_pretrained(model_name, **model_kwargs)
 
-    _MODEL = _MODEL.eval()
+    model = model.eval()
 
     if device == "cuda":
-        _MODEL = _MODEL.cuda()
+        model = model.cuda()
         if dtype == "bfloat16":
-            _MODEL = _MODEL.to(torch.bfloat16)
+            model = model.to(torch.bfloat16)
         elif dtype == "float16":
-            _MODEL = _MODEL.to(torch.float16)
+            model = model.to(torch.float16)
         else:
-            _MODEL = _MODEL.to(torch.float32)
+            model = model.to(torch.float32)
     else:
-        _MODEL = _MODEL.cpu()
-        _MODEL = _MODEL.to(torch.float32)
+        model = model.cpu()
+        model = model.to(torch.float32)
 
-    return _TOKENIZER, _MODEL
+    _TOKENIZER = tokenizer
+    _MODEL = model
+    return tokenizer, model
 
 
 def _read_json_body(handler: BaseHTTPRequestHandler):
-    content_length = int(handler.headers.get("Content-Length", "0"))
+    raw_length = handler.headers.get("Content-Length", "0") or "0"
+    content_length = int(raw_length)
     if content_length <= 0:
         return None
+    if content_length > 256 * 1024 * 1024:
+        raise ValueError("request body too large (max 256 MB)")
     raw = handler.rfile.read(content_length)
     return json.loads(raw.decode("utf-8"))
 
@@ -231,20 +280,60 @@ def _send_json(handler: BaseHTTPRequestHandler, status: int, payload: dict):
     handler.wfile.write(raw)
 
 
+def _image_suffix(image_bytes: bytes) -> str:
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if image_bytes.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if image_bytes.startswith(b"BM"):
+        return ".bmp"
+    if image_bytes.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP":
+        return ".webp"
+    if image_bytes.startswith((b"II*\x00", b"MM\x00*")):
+        return ".tiff"
+    return ".png"
+
+
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
-            _send_json(self, 200, {"ok": True})
+            _send_json(self, 200, {"ok": True, "model_loaded": _MODEL is not None})
             return
         _send_json(self, 404, {"error": "not found"})
 
     def do_POST(self):
+        if self.path == "/warmup":
+            try:
+                _load_model(
+                    self.server.model_name,
+                    self.server.device,
+                    self.server.dtype,
+                    self.server.attn_impl,
+                )
+                _send_json(self, 200, {"ok": True})
+            except Exception as ex:
+                self._send_error_500(ex)
+            return
+
         if self.path != "/ocr":
             _send_json(self, 404, {"error": "not found"})
             return
 
+        caller_output_dir = None
+        save_results = False
+        image_path = None
+        owns_temp_output = False
+        output_dir = None
+
         try:
-            body = _read_json_body(self)
+            try:
+                body = _read_json_body(self)
+            except ValueError as ex:
+                _send_json(self, 400, {"error": f"invalid JSON body: {ex}"})
+                return
+
             if body is None:
                 _send_json(self, 400, {"error": "empty body"})
                 return
@@ -255,16 +344,33 @@ class _Handler(BaseHTTPRequestHandler):
                 return
 
             prompt = body.get("prompt") or "<image>\nFree OCR."
-            output_dir = body.get("output_dir")
-            if output_dir:
+            caller_output_dir = body.get("output_dir")
+            owns_temp_output = not bool(caller_output_dir)
+
+            base_size = int(body.get("base_size", 1024))
+            image_size = int(body.get("image_size", 768))
+
+            crop_mode = bool(body.get("crop_mode", True))
+            save_results = bool(body.get("save_results", False))
+
+            if caller_output_dir:
+                output_dir = caller_output_dir
                 os.makedirs(output_dir, exist_ok=True)
             else:
                 output_dir = tempfile.mkdtemp(prefix="deepseek-ocr2-")
 
-            base_size = int(body.get("base_size", 1024))
-            image_size = int(body.get("image_size", 768))
-            crop_mode = bool(body.get("crop_mode", True))
-            save_results = bool(body.get("save_results", False))
+            try:
+                image_bytes = base64.b64decode(image_base64)
+            except ValueError as ex:
+                _send_json(self, 400, {"error": f"invalid image_base64: {ex}"})
+                return
+            if not image_bytes:
+                _send_json(self, 400, {"error": "image_base64 decoded to empty bytes"})
+                return
+
+            with tempfile.NamedTemporaryFile(suffix=_image_suffix(image_bytes), delete=False) as tmp:
+                tmp.write(image_bytes)
+                image_path = tmp.name
 
             tokenizer, model = _load_model(
                 self.server.model_name,
@@ -273,28 +379,19 @@ class _Handler(BaseHTTPRequestHandler):
                 self.server.attn_impl,
             )
 
-            image_bytes = base64.b64decode(image_base64)
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-                tmp.write(image_bytes)
-                image_path = tmp.name
-
-            t0 = time.time()
-            res = model.infer(
-                tokenizer,
-                prompt=prompt,
-                image_file=image_path,
-                output_path=output_dir,
-                base_size=base_size,
-                image_size=image_size,
-                crop_mode=crop_mode,
-                save_results=save_results,
-            )
-            elapsed_ms = int((time.time() - t0) * 1000)
-
-            try:
-                os.unlink(image_path)
-            except Exception:
-                pass
+            with _INFER_LOCK:
+                t0 = time.time()
+                res = model.infer(
+                    tokenizer,
+                    prompt=prompt,
+                    image_file=image_path,
+                    output_path=output_dir,
+                    base_size=base_size,
+                    image_size=image_size,
+                    crop_mode=crop_mode,
+                    save_results=save_results,
+                )
+                elapsed_ms = int((time.time() - t0) * 1000)
 
             text = None
             if isinstance(res, dict):
@@ -303,26 +400,42 @@ class _Handler(BaseHTTPRequestHandler):
                 text = str(res)
 
             files = []
-            for name in ["result.mmd", "result_ori.mmd", "result_with_boxes.jpg"]:
-                candidate = os.path.join(output_dir, name)
-                if os.path.exists(candidate):
-                    files.append(name)
+            if save_results:
+                for name in ["result.mmd", "result_ori.mmd", "result_with_boxes.jpg"]:
+                    candidate = os.path.join(output_dir, name)
+                    if os.path.isfile(candidate):
+                        files.append(name)
 
+            keep_outputs = not owns_temp_output or save_results
             _send_json(
                 self,
                 200,
                 {
                     "text": text,
-                    "output_dir": output_dir,
-                    "files": files,
+                    "output_dir": output_dir if keep_outputs else None,
+                    "files": files if keep_outputs else [],
                     "elapsed_ms": elapsed_ms,
                 },
             )
         except Exception as ex:
-            tb = traceback.format_exc()
-            if len(tb) > 6000:
-                tb = tb[-6000:]
+            self._send_error_500(ex)
+        finally:
+            if image_path is not None:
+                try:
+                    os.unlink(image_path)
+                except OSError:
+                    pass
+            if owns_temp_output and not save_results and output_dir:
+                shutil.rmtree(output_dir, ignore_errors=True)
+
+    def _send_error_500(self, ex: Exception):
+        tb = traceback.format_exc()
+        if len(tb) > 6000:
+            tb = tb[-6000:]
+        try:
             _send_json(self, 500, {"error": str(ex), "traceback": tb})
+        except OSError:
+            pass
 
     def log_message(self, format, *args):
         return
@@ -345,9 +458,9 @@ def main():
     server.dtype = args.dtype
     server.attn_impl = args.attn_impl
 
+    print(f"DeepSeek OCR2 server listening on {args.host}:{args.port}", flush=True)
     server.serve_forever()
 
 
 if __name__ == "__main__":
     main()
-

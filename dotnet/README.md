@@ -32,7 +32,7 @@ dotnet add package DeepSeek.OCR2.Core
 ## 先决条件
 
 - **Windows**：无需预装 Python，首次运行会自动配置所需环境
-- **Linux/macOS**：建议预装 Python 3.10+
+- **Linux/macOS**：需要预装 Python 3.10+（启动时会校验版本，低于 3.10 直接报错；便携 Python 自动下载仅支持 Windows）
 - **首次运行**：会自动下载模型和依赖项，请耐心等待
 
 ## 快速开始
@@ -118,10 +118,25 @@ var options = new DeepSeekOcr2LocalServerOptions
 var options = new DeepSeekOcr2LocalServerOptions
 {
     ModelName = "deepseek-ai/DeepSeek-OCR-2",  // 模型名称
-    Host = "localhost",                         // 监听地址
+    Host = "127.0.0.1",                         // 监听地址
     Port = 0,                                   // 0=自动找空闲端口
+    WarmupOnStart = true,                       // StartAsync 返回前先预热加载模型
 };
 ```
+
+> **安全提示**：本地推理 HTTP 接口**没有任何身份验证**，请不要把 `Host` 设为 `0.0.0.0` 或非回环地址暴露到公网/局域网，除非你清楚自己在做什么并有防火墙保护。
+
+### 结果保存与并发行为
+
+- `SaveResults` 默认为 `false`：
+  - 若未指定 `OutputDirectory`，识别完成后会自动删除服务端临时输出目录，响应中 `OutputDirectory` 为 `null`、`OutputFiles` 为空。
+  - 若手动指定了 `OutputDirectory`，目录会保留，但 `SaveResults=false` 时 `OutputFiles` 仍为空（只保证 `Text` 返回最新识别结果）。
+- 设置 `SaveResults = true` 时，才会在 `OutputDirectory` 中保留并返回 `result.mmd`、`result_ori.mmd`、`result_with_boxes.jpg` 等实际生成的文件列表。
+- 本地服务通过内部锁串行执行模型推理（并发调用会排队执行，不会并发抢占显存），但 HTTP 服务本身并发接收请求，不会阻塞 `/health` 与 `/warmup`。
+
+### 支持的输入格式
+
+`FromFile`（或直接构造 `DeepSeekOcr2Request` 并设置 `ImageBytes`）只支持**图片**（JPG、PNG、BMP、GIF、WebP、TIFF 等）。服务端会把图片字节写成临时图像文件交给模型推理，**不支持直接传入 PDF 文件**；PDF 请先用 PDF 工具按页渲染为图片后再调用（多页可逐页并发请求，服务端会自动串行推理）。
 
 **离线模式**：
 
@@ -144,7 +159,7 @@ Core 包会把默认配置模板拷贝到引用方输出目录：
 只要你的输出目录下存在这些路径（由 `DeepSeek.OCR2` meta 包或 `DeepSeek.OCR2.Bundled` 自动拷贝），运行时会自动优先使用离线资源：
 
 - `DeepSeek.OCR2/bundled/python/.../python.exe` 存在：优先使用随包 Python，不再下载
-- `DeepSeek.OCR2/bundled/wheels/win-x64/*.whl` 存在：自动作为离线 wheel 源（`--find-links`）
+- `DeepSeek.OCR2/bundled/wheels/win-x64/*.whl` 存在：自动作为离线 wheel 源并默认启用 `--no-index`（完全离线安装，无需手动设置 `PreferOfflineWheels`）
 - `DeepSeek.OCR2/bundled/models/DeepSeek-OCR-2` 存在且包含模型文件：当 `ModelName` 为默认值时，自动改为加载该离线目录
 
 目录结构（会被打入 `.nupkg` 并在引用方输出目录自动复制到 `DeepSeek.OCR2/bundled/`）：
@@ -205,7 +220,8 @@ DeepSeek.OCR2 在本地启动一个优化的推理服务，.NET 客户端通过�
 
 HTTP 接口：
 
-- `GET /health`：健康检查
+- `GET /health`：健康检查（响应含 `model_loaded` 表示模型是否已加载）
+- `POST /warmup`：预加载模型（对应客户端 `WarmupOnStart = true`）
 - `POST /ocr`：执行 OCR 识别
 
 ## 仓库维护者：本地打包 / 发布到 nuget.org

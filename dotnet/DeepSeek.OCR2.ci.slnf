@@ -8,7 +8,8 @@
       "src\\DeepSeek.OCR2.Assets.Python.win-x64\\DeepSeek.OCR2.Assets.Python.win-x64.csproj",
       "src\\DeepSeek.OCR2.Assets.Wheels.win-x64\\DeepSeek.OCR2.Assets.Wheels.win-x64.csproj",
       "src\\DeepSeek.OCR2.Assets.Model\\DeepSeek.OCR2.Assets.Model.csproj",
-      "samples\\DeepSeek.OCR2.SampleConsole\\DeepSeek.OCR2.SampleConsole.csproj"
+      "samples\\DeepSeek.OCR2.SampleConsole\\DeepSeek.OCR2.SampleConsole.csproj",
+      "tests\\DeepSeek.OCR2.ClientContractTest\\DeepSeek.OCR2.ClientContractTest.csproj"
     ]
   }
 }

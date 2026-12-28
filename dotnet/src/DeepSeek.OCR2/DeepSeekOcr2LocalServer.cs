@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,14 +15,12 @@ namespace DeepSeek.OCR2;
 public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
 {
     private readonly Process _process;
-    private readonly PythonOutputReceivedHandler? _outputCallback;
     private bool _disposed;
 
-    private DeepSeekOcr2LocalServer(Uri baseUri, Process process, PythonOutputReceivedHandler? outputCallback)
+    private DeepSeekOcr2LocalServer(Uri baseUri, Process process)
     {
         BaseUri = baseUri;
         _process = process;
-        _outputCallback = outputCallback;
     }
 
     public Uri BaseUri { get; }
@@ -31,7 +32,6 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         options ??= new DeepSeekOcr2LocalServerOptions();
 
         var host = string.IsNullOrWhiteSpace(options.Host) ? "127.0.0.1" : options.Host.Trim();
-        var port = options.Port > 0 ? options.Port : GetFreeTcpPort(host);
         var modelName = options.ModelName;
         if (string.Equals(modelName, "deepseek-ai/DeepSeek-OCR-2", StringComparison.Ordinal))
         {
@@ -49,171 +49,271 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
 
         Directory.CreateDirectory(workingDir);
         var scriptPath = EmbeddedPythonScripts.ExtractServerScript(workingDir);
-        var pythonExe = await PythonRuntimeBootstrapper.ResolvePythonExecutableAsync(options, cancellationToken).ConfigureAwait(false);
 
-        if (options.EnsureVenv)
+        string pythonExe;
+        using (ProcessUtil.AcquireBootstrapLock(cancellationToken))
         {
-            if (string.IsNullOrWhiteSpace(options.OfflineWheelDirectory))
+            pythonExe = await PythonRuntimeBootstrapper.ResolvePythonExecutableAsync(options, cancellationToken).ConfigureAwait(false);
+
+            if (options.EnsureVenv)
             {
-                var bundledWheels = DeepSeekOcr2BundledAssets.TryGetBundledWheelsDirectory();
-                if (!string.IsNullOrWhiteSpace(bundledWheels))
+                if (string.IsNullOrWhiteSpace(options.OfflineWheelDirectory))
                 {
-                    options = options with
+                    var bundledWheels = DeepSeekOcr2BundledAssets.TryGetBundledWheelsDirectory();
+                    if (!string.IsNullOrWhiteSpace(bundledWheels))
                     {
-                        OfflineWheelDirectory = bundledWheels,
-                    };
+                        // Auto-detected bundled wheels imply offline distribution: force --no-index so pip
+                        // never falls back to PyPI, which fails outright on air-gapped machines.
+                        options = options with
+                        {
+                            OfflineWheelDirectory = bundledWheels,
+                            PreferOfflineWheels = true,
+                        };
+                    }
                 }
-            }
 
-            if (string.Equals(options.Device, "cuda", StringComparison.OrdinalIgnoreCase) &&
-                options.TorchInstallPreset == DeepSeekOcr2TorchInstallPreset.Cpu &&
-                string.IsNullOrWhiteSpace(options.OfflineWheelDirectory))
-            {
-                throw new InvalidOperationException(
-                    "Device is set to 'cuda' but TorchInstallPreset is 'Cpu' (and no OfflineWheelDirectory was provided). " +
-                    "This will install a CPU-only torch build and the server will fail with 'Torch not compiled with CUDA enabled'. " +
-                    "Fix: set TorchInstallPreset=Cuda118, or set TorchInstallPreset=None and manage a CUDA-enabled torch in your Python environment, " +
-                    "or provide OfflineWheelDirectory that contains CUDA-enabled torch wheels.");
-            }
-
-            var pythonWorkingDir = Path.GetDirectoryName(pythonExe) ?? workingDir;
-            var supportsVenv = await SupportsVenvAsync(pythonExe, pythonWorkingDir, cancellationToken).ConfigureAwait(false);
-
-            if (supportsVenv)
-            {
-                var venvDir = string.IsNullOrWhiteSpace(options.VenvDirectory)
-                    ? Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "DeepSeek.OCR2",
-                        "venv")
-                    : options.VenvDirectory!.Trim();
-
-                var (venvPython, venvPip) = await PythonVenvBootstrapper.EnsureVenvAsync(
-                    systemPythonExe: pythonExe,
-                    venvDir: venvDir,
-                    bootstrapDownloadTimeout: options.BootstrapDownloadTimeout,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-
-                var basePipArgs = BuildPipCommonArgs(options);
-
-                if (options.TorchInstallPreset != DeepSeekOcr2TorchInstallPreset.None)
+                if (string.Equals(options.Device, "cuda", StringComparison.OrdinalIgnoreCase) &&
+                    options.TorchInstallPreset == DeepSeekOcr2TorchInstallPreset.Cpu &&
+                    string.IsNullOrWhiteSpace(options.OfflineWheelDirectory))
                 {
-                    var torchArgs = BuildTorchInstallArgs(options);
-                    torchArgs.AddRange(basePipArgs);
-                    await PythonVenvBootstrapper.PipInstallAsync(venvPip, venvDir, torchArgs, cancellationToken).ConfigureAwait(false);
+                    throw new InvalidOperationException(
+                        "Device is set to 'cuda' but TorchInstallPreset is 'Cpu' (and no OfflineWheelDirectory was provided). " +
+                        "This will install a CPU-only torch build and the server will fail with 'Torch not compiled with CUDA enabled'. " +
+                        "Fix: set TorchInstallPreset=Cuda118, or set TorchInstallPreset=None and manage a CUDA-enabled torch in your Python environment, " +
+                        "or provide OfflineWheelDirectory that contains CUDA-enabled torch wheels.");
                 }
 
-                var runtimeReq = EmbeddedPythonScripts.ExtractRuntimeRequirements(workingDir);
-                var reqArgs = new System.Collections.Generic.List<string> { "-r", runtimeReq };
-                reqArgs.AddRange(basePipArgs);
-                if (options.PipInstallArguments is { Length: > 0 })
-                    reqArgs.AddRange(options.PipInstallArguments);
+                var pythonWorkingDir = Path.GetDirectoryName(pythonExe) ?? workingDir;
+                var supportsVenv = await SupportsVenvAsync(pythonExe, pythonWorkingDir, cancellationToken).ConfigureAwait(false);
 
-                await PythonVenvBootstrapper.PipInstallAsync(venvPip, venvDir, reqArgs, cancellationToken).ConfigureAwait(false);
-
-                pythonExe = venvPython;
-            }
-            else
-            {
-                await PythonPipBootstrapper.EnsurePipAsync(
-                    pythonExe,
-                    pythonWorkingDir,
-                    options.BootstrapDownloadTimeout,
-                    cancellationToken).ConfigureAwait(false);
-
-                await RunPythonAsync(
-                    pythonExe,
-                    pythonWorkingDir,
-                    new[] { "-m", "pip", "install", "--upgrade", "pip" },
-                    cancellationToken).ConfigureAwait(false);
-
-                var basePipArgs = BuildPipCommonArgs(options);
-
-                if (options.TorchInstallPreset != DeepSeekOcr2TorchInstallPreset.None)
+                var envDir = workingDir;
+                if (supportsVenv)
                 {
-                    var torchArgs = new System.Collections.Generic.List<string> { "-m", "pip", "install" };
-                    torchArgs.AddRange(BuildTorchInstallArgs(options));
-                    torchArgs.AddRange(basePipArgs);
-                    await RunPythonAsync(pythonExe, pythonWorkingDir, torchArgs, cancellationToken).ConfigureAwait(false);
+                    envDir = string.IsNullOrWhiteSpace(options.VenvDirectory)
+                        ? Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "DeepSeek.OCR2",
+                            "venv")
+                        : options.VenvDirectory!.Trim();
+
+                    pythonExe = await PythonVenvBootstrapper.EnsureVenvAsync(
+                        systemPythonExe: pythonExe,
+                        venvDir: envDir,
+                        bootstrapDownloadTimeout: options.BootstrapDownloadTimeout,
+                        outputCallback: options.OutputDataReceived,
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await PythonPipBootstrapper.EnsurePipAsync(
+                        pythonExe,
+                        pythonWorkingDir,
+                        options.BootstrapDownloadTimeout,
+                        options.OutputDataReceived,
+                        cancellationToken).ConfigureAwait(false);
                 }
 
+                var pythonEnvWorkingDir = Path.GetDirectoryName(pythonExe) ?? workingDir;
                 var runtimeReq = EmbeddedPythonScripts.ExtractRuntimeRequirements(workingDir);
-                var reqArgs = new System.Collections.Generic.List<string> { "-m", "pip", "install", "-r", runtimeReq };
-                reqArgs.AddRange(basePipArgs);
-                if (options.PipInstallArguments is { Length: > 0 })
-                    reqArgs.AddRange(options.PipInstallArguments);
-
-                await RunPythonAsync(pythonExe, pythonWorkingDir, reqArgs, cancellationToken).ConfigureAwait(false);
+                await EnsurePythonPackagesAsync(pythonExe, pythonEnvWorkingDir, envDir, runtimeReq, options, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        var psi = new ProcessStartInfo
+        for (var attempt = 0; ; attempt++)
         {
-            FileName = pythonExe,
-            WorkingDirectory = workingDir,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        var args = new System.Collections.Generic.List<string>
-        {
-            scriptPath,
-            "--host", host,
-            "--port", port.ToString(),
-            "--model", modelName,
-            "--device", options.Device,
-            "--dtype", options.DType,
-            "--attn-impl", options.AttnImpl,
-        };
-        ProcessUtil.AddArguments(psi, args);
+            var port = options.Port > 0 ? options.Port : GetFreeTcpPort(host);
 
-        var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        if (!process.Start())
-            throw new InvalidOperationException("Failed to start DeepSeek OCR2 python server process.");
+            var psi = new ProcessStartInfo
+            {
+                FileName = pythonExe,
+                WorkingDirectory = workingDir,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            var args = new List<string>
+            {
+                scriptPath,
+                "--host", host,
+                "--port", port.ToString(),
+                "--model", modelName,
+                "--device", options.Device,
+                "--dtype", options.DType,
+                "--attn-impl", options.AttnImpl,
+            };
+            ProcessUtil.AddArguments(psi, args);
 
-        var outputCallback = options.OutputDataReceived;
-
-        _ = Task.Run(async () =>
-        {
+            var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            var outputTail = new ProcessOutputTail();
             try
             {
-                while (!process.StandardOutput.EndOfStream)
+                if (!process.Start())
+                    throw new InvalidOperationException("Failed to start DeepSeek OCR2 python server process.");
+
+                var outputCallback = options.OutputDataReceived;
+                _ = Task.Run(() => PumpOutputAsync(process.StandardOutput, outputCallback, outputTail, isError: false));
+                _ = Task.Run(() => PumpOutputAsync(process.StandardError, outputCallback, outputTail, isError: true));
+
+                var baseUri = new UriBuilder(Uri.UriSchemeHttp, host, port).Uri;
+                await WaitForReadyAsync(baseUri, options.StartupTimeout, process, outputTail, cancellationToken).ConfigureAwait(false);
+
+                if (options.WarmupOnStart)
                 {
-                    var line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false);
-                    if (line != null)
-                        outputCallback?.Invoke(line, isError: false);
+                    await WarmupAsync(baseUri, options.OcrRequestTimeout, cancellationToken).ConfigureAwait(false);
                 }
+
+                return new DeepSeekOcr2LocalServer(baseUri, process);
+            }
+            // The port probed by GetFreeTcpPort can be grabbed before Python binds it; retry once on a fresh port.
+            catch (InvalidOperationException) when (
+                attempt == 0 &&
+                options.Port <= 0 &&
+                process.HasExited &&
+                !cancellationToken.IsCancellationRequested)
+            {
+                ProcessUtil.TryKillTree(process);
+                process.Dispose();
+                continue;
             }
             catch
             {
+                ProcessUtil.TryKillTree(process);
+                process.Dispose();
+                throw;
             }
-        });
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                while (!process.StandardError.EndOfStream)
-                {
-                    var line = await process.StandardError.ReadLineAsync().ConfigureAwait(false);
-                    if (line != null)
-                        outputCallback?.Invoke(line, isError: false);
-                }
-            }
-            catch
-            {
-            }
-        });
-
-        var baseUri = new UriBuilder(Uri.UriSchemeHttp, host, port).Uri;
-        await WaitForReadyAsync(baseUri, options.StartupTimeout, process, cancellationToken).ConfigureAwait(false);
-
-        return new DeepSeekOcr2LocalServer(baseUri, process, outputCallback);
+        }
     }
 
-    private static System.Collections.Generic.List<string> BuildPipCommonArgs(DeepSeekOcr2LocalServerOptions options)
+    private static async Task PumpOutputAsync(StreamReader reader, PythonOutputReceivedHandler? outputCallback, ProcessOutputTail outputTail, bool isError)
     {
-        var args = new System.Collections.Generic.List<string>();
+        try
+        {
+            while (true)
+            {
+                var line = await reader.ReadLineAsync().ConfigureAwait(false);
+                if (line is null)
+                    break;
+                outputTail.Append(line, isError);
+                ProcessUtil.SafeInvokeCallback(outputCallback, line, isError);
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private static async Task EnsurePythonPackagesAsync(
+        string pythonExe,
+        string pythonWorkingDir,
+        string stampDir,
+        string runtimeReqPath,
+        DeepSeekOcr2LocalServerOptions options,
+        CancellationToken cancellationToken)
+    {
+        var basePipArgs = BuildPipCommonArgs(options);
+        var extraPipArgs = options.PipInstallArguments is { Length: > 0 }
+            ? options.PipInstallArguments
+            : Array.Empty<string>();
+
+        var stamp = BuildBootstrapStamp(options, basePipArgs, extraPipArgs, runtimeReqPath);
+        var stampPath = Path.Combine(stampDir, ".deepseek-ocr2-bootstrap.stamp");
+
+        if (await IsBootstrapUpToDateAsync(pythonExe, pythonWorkingDir, stampPath, stamp, options, cancellationToken).ConfigureAwait(false))
+            return;
+
+        if (options.TorchInstallPreset != DeepSeekOcr2TorchInstallPreset.None)
+        {
+            var torchArgs = BuildTorchInstallArgs(options);
+            torchArgs.AddRange(basePipArgs);
+            torchArgs.AddRange(extraPipArgs);
+            await PythonVenvBootstrapper.PipInstallAsync(
+                pythonExe,
+                pythonWorkingDir,
+                torchArgs,
+                options.OutputDataReceived,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var reqArgs = new List<string> { "-r", runtimeReqPath };
+        reqArgs.AddRange(basePipArgs);
+        reqArgs.AddRange(extraPipArgs);
+        await PythonVenvBootstrapper.PipInstallAsync(
+            pythonExe,
+            pythonWorkingDir,
+            reqArgs,
+            options.OutputDataReceived,
+            cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            File.WriteAllText(stampPath, stamp, Encoding.UTF8);
+        }
+        catch
+        {
+        }
+    }
+
+    private static async Task<bool> IsBootstrapUpToDateAsync(
+        string pythonExe,
+        string pythonWorkingDir,
+        string stampPath,
+        string expectedStamp,
+        DeepSeekOcr2LocalServerOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!File.Exists(stampPath) || File.ReadAllText(stampPath, Encoding.UTF8) != expectedStamp)
+                return false;
+
+            var probeImports = options.TorchInstallPreset != DeepSeekOcr2TorchInstallPreset.None
+                ? "import torch, transformers"
+                : "import transformers";
+            var probe = await ProcessUtil.RunPythonAsync(
+                pythonExe,
+                pythonWorkingDir,
+                new[] { "-c", probeImports },
+                outputCallback: null,
+                cancellationToken).ConfigureAwait(false);
+            return probe.ExitCode == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string BuildBootstrapStamp(
+        DeepSeekOcr2LocalServerOptions options,
+        List<string> basePipArgs,
+        string[] extraPipArgs,
+        string runtimeReqPath)
+    {
+        var torchSpec = options.TorchInstallPreset != DeepSeekOcr2TorchInstallPreset.None
+            ? string.Join(" ", BuildTorchInstallArgs(options))
+            : "none";
+        string reqHash;
+        using (var sha = SHA256.Create())
+            reqHash = Convert.ToBase64String(sha.ComputeHash(File.ReadAllBytes(runtimeReqPath)));
+
+        return string.Join(
+            "\n",
+            "v=2",
+            $"preset={options.TorchInstallPreset}",
+            $"torch={torchSpec}",
+            $"pipCommon={string.Join(" ", basePipArgs)}",
+            $"extra={string.Join(" ", extraPipArgs)}",
+            $"reqHash={reqHash}");
+    }
+
+    private static List<string> BuildPipCommonArgs(DeepSeekOcr2LocalServerOptions options)
+    {
+        var args = new List<string>();
 
         var offlineWheelDirectory = options.OfflineWheelDirectory;
         if (!string.IsNullOrWhiteSpace(offlineWheelDirectory))
@@ -227,17 +327,14 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         return args;
     }
 
-    private static System.Collections.Generic.List<string> BuildTorchInstallArgs(DeepSeekOcr2LocalServerOptions options)
+    private static List<string> BuildTorchInstallArgs(DeepSeekOcr2LocalServerOptions options)
     {
-        var args = new System.Collections.Generic.List<string>();
-
-        var torchSpec = $"torch=={options.TorchVersion}";
-        var visionSpec = $"torchvision=={options.TorchVisionVersion}";
-        var audioSpec = $"torchaudio=={options.TorchAudioVersion}";
-
-        args.Add(torchSpec);
-        args.Add(visionSpec);
-        args.Add(audioSpec);
+        var args = new List<string>
+        {
+            $"torch=={options.TorchVersion}",
+            $"torchvision=={options.TorchVisionVersion}",
+            $"torchaudio=={options.TorchAudioVersion}",
+        };
 
         if (string.IsNullOrWhiteSpace(options.OfflineWheelDirectory))
         {
@@ -263,19 +360,7 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        try
-        {
-            if (!_process.HasExited)
-#if NET6_0_OR_GREATER
-                _process.Kill(entireProcessTree: true);
-#else
-                _process.Kill();
-#endif
-        }
-        catch
-        {
-        }
-
+        ProcessUtil.TryKillTree(_process);
         _process.Dispose();
     }
 
@@ -298,7 +383,7 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         return port;
     }
 
-    private static async Task WaitForReadyAsync(Uri baseUri, TimeSpan timeout, Process process, CancellationToken cancellationToken)
+    private static async Task WaitForReadyAsync(Uri baseUri, TimeSpan timeout, Process process, ProcessOutputTail outputTail, CancellationToken cancellationToken)
     {
         using var httpClient = new HttpClient { BaseAddress = EnsureTrailingSlash(baseUri) };
         httpClient.Timeout = TimeSpan.FromSeconds(2);
@@ -309,13 +394,18 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
 
             if (process.HasExited)
-                throw new InvalidOperationException($"DeepSeek OCR2 server process exited early with code {process.ExitCode}.");
+                throw new InvalidOperationException(
+                    $"DeepSeek OCR2 server process exited early with code {process.ExitCode}. Recent output:{Environment.NewLine}{outputTail.GetSnapshot()}");
 
             try
             {
                 using var response = await httpClient.GetAsync("health", cancellationToken).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
                     return;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch
             {
@@ -324,7 +414,28 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             await Task.Delay(500, cancellationToken).ConfigureAwait(false);
         }
 
-        throw new TimeoutException("DeepSeek OCR2 server did not become ready within the startup timeout.");
+        throw new TimeoutException(
+            $"DeepSeek OCR2 server did not become ready within the startup timeout. Recent output:{Environment.NewLine}{outputTail.GetSnapshot()}");
+    }
+
+    private static async Task WarmupAsync(Uri baseUri, TimeSpan requestTimeout, CancellationToken cancellationToken)
+    {
+        using var httpClient = new HttpClient { BaseAddress = EnsureTrailingSlash(baseUri) };
+        httpClient.Timeout = requestTimeout <= TimeSpan.Zero ? Timeout.InfiniteTimeSpan : requestTimeout;
+
+        try
+        {
+            using var response = await httpClient.PostAsync("warmup", new ByteArrayContent(Array.Empty<byte>()), cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                throw new InvalidOperationException($"DeepSeek OCR2 model warmup failed: {(int)response.StatusCode}. Body: {body}");
+            }
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("DeepSeek OCR2 model warmup timed out.", ex);
+        }
     }
 
     private static Uri EnsureTrailingSlash(Uri uri)
@@ -337,23 +448,17 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
     {
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = pythonExe,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            };
-            ProcessUtil.AddArguments(psi, new[] { "-c", "import venv" });
-
-            using var process = new Process { StartInfo = psi };
-            if (!process.Start())
-                return false;
-
-            await ProcessUtil.WaitForExitAsync(process, cancellationToken).ConfigureAwait(false);
-            return process.ExitCode == 0;
+            var result = await ProcessUtil.RunPythonAsync(
+                pythonExe,
+                workingDirectory,
+                new[] { "-c", "import venv" },
+                outputCallback: null,
+                cancellationToken).ConfigureAwait(false);
+            return result.ExitCode == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
@@ -361,38 +466,31 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         }
     }
 
-    private static async Task RunPythonAsync(
-        string pythonExe,
-        string workingDirectory,
-        System.Collections.Generic.IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken)
+    private sealed class ProcessOutputTail
     {
-        var psi = new ProcessStartInfo
+        private const int MaxLines = 64;
+
+        private readonly object _sync = new object();
+        private readonly Queue<string> _lines = new Queue<string>();
+
+        public void Append(string line, bool isError)
         {
-            FileName = pythonExe,
-            WorkingDirectory = workingDirectory,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        ProcessUtil.AddArguments(psi, arguments);
+            lock (_sync)
+            {
+                _lines.Enqueue((isError ? "[stderr] " : "[stdout] ") + line);
+                while (_lines.Count > MaxLines)
+                    _lines.Dequeue();
+            }
+        }
 
-        using var process = new Process { StartInfo = psi };
-        if (!process.Start())
-            throw new InvalidOperationException($"Failed to start process: {pythonExe}");
-
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-
-        await ProcessUtil.WaitForExitAsync(process, cancellationToken).ConfigureAwait(false);
-        var stdout = await stdoutTask.ConfigureAwait(false);
-        var stderr = await stderrTask.ConfigureAwait(false);
-
-        if (process.ExitCode != 0)
+        public string GetSnapshot()
         {
-            var output = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
-            throw new InvalidOperationException($"Process failed: {pythonExe}. ExitCode={process.ExitCode}. Output: {output}");
+            lock (_sync)
+            {
+                return _lines.Count == 0
+                    ? "(no output captured)"
+                    : string.Join(Environment.NewLine, _lines);
+            }
         }
     }
 }

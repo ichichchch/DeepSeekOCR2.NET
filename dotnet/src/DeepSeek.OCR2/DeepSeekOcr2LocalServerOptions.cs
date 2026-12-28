@@ -37,6 +37,10 @@ public sealed record DeepSeekOcr2LocalServerOptions
 
     public string[] PipInstallArguments { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// Bind host for the local HTTP server. The endpoint has no authentication;
+    /// avoid binding to non-loopback addresses such as 0.0.0.0 unless protected by a firewall.
+    /// </summary>
     public string Host { get; init; } = "127.0.0.1";
 
     public int Port { get; init; } = 0;
@@ -54,6 +58,12 @@ public sealed record DeepSeekOcr2LocalServerOptions
     public TimeSpan StartupTimeout { get; init; } = TimeSpan.FromSeconds(120);
 
     public TimeSpan OcrRequestTimeout { get; init; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// When true, load the model on the Python server before StartAsync returns,
+    /// so the first OCR request does not pay model download/loading latency.
+    /// </summary>
+    public bool WarmupOnStart { get; init; } = false;
 
     public TimeSpan BootstrapDownloadTimeout { get; init; } = TimeSpan.FromMinutes(30);
 
