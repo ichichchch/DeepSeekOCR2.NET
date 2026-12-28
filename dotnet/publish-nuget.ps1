@@ -13,83 +13,51 @@ Push-Location $PSScriptRoot
 try {
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
-  $pkg = Get-ChildItem -Path ".\\artifacts\\DeepSeek.OCR2.*.nupkg" -ErrorAction SilentlyContinue | Where-Object {
-    $_.Name -match '^DeepSeek\.OCR2\.([0-9]+\.[0-9]+\.[0-9]+)\.nupkg$'
-  } | Sort-Object Name -Descending | Select-Object -First 1
+  $pkg = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2.*.nupkg" -ErrorAction SilentlyContinue | ForEach-Object {
+    $m = [regex]::Match($_.Name, '^DeepSeek\.OCR2\.([0-9]+\.[0-9]+\.[0-9]+)\.nupkg$')
+    if ($m.Success) {
+      [pscustomobject]@{ SemVer = [version]$m.Groups[1].Value }
+    }
+  } | Sort-Object SemVer -Descending | Select-Object -First 1
   if ($pkg) {
-    $pkg.Name -match '^DeepSeek\.OCR2\.([0-9]+\.[0-9]+\.[0-9]+)\.nupkg$' | Out-Null
-    $Version = $Matches[1]
+    $Version = $pkg.SemVer.ToString()
   }
 }
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
-  throw "Version is required. Pass -Version <x.y.z> or ensure artifacts\\DeepSeek.OCR2.<x.y.z>.nupkg exists."
+  [xml]$props = Get-Content (Join-Path $PSScriptRoot "Directory.Build.props")
+  foreach ($pg in $props.Project.PropertyGroup) {
+    if ($pg.DeepSeekOcr2Version) {
+      $Version = [string]$pg.DeepSeekOcr2Version
+      break
+    }
+  }
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+  throw "Version is required. Pass -Version <x.y.z> or set DeepSeekOcr2Version in dotnet/Directory.Build.props."
 }
 
 if (-not $DryRun -and [string]::IsNullOrWhiteSpace($ApiKey)) {
-  throw "ApiKey is required. Pass -ApiKey or set NUGET_API_KEY. If you used system/user environment variables (or setx), restart the terminal/VS; for current PowerShell session: `$env:NUGET_API_KEY='...'`."
+  throw "ApiKey is required. Pass -ApiKey or set NUGET_API_KEY. If you used system/user environment variables (or setx), restart the terminal/VS; for current PowerShell session: `$env:NUGET_API_KEY='...`."
 }
 
 if ($IncludeBundled) {
-  & .\pack.ps1 -Configuration Release -Output artifacts -PackBundled
+  & .\pack.ps1 -Configuration Release -Output artifacts -Version $Version -PackBundled
 }
 else {
-  & .\pack.ps1 -Configuration Release -Output artifacts
+  & .\pack.ps1 -Configuration Release -Output artifacts -Version $Version
 }
 
-$packages = Get-ChildItem -Path ".\\artifacts\\DeepSeek.OCR2*.nupkg" | Where-Object {
-  $_.Name -like "*.$Version.nupkg" -and
-  ($IncludeBundled -or $_.Name -notlike "DeepSeek.OCR2.Bundled.*") -and
-  $_.Name -notlike "DeepSeek.OCR2.Full.*"
+$pushArgs = @{
+  Version = $Version
+  Source = $Source
+  ApiKey = $ApiKey
+  IncludeBundled = $IncludeBundled
+  DryRun = $DryRun
+  UnlistInternal = [bool]$UnlistInternal
 }
-
-foreach ($pkg in $packages) {
-  if ($DryRun) {
-    Write-Output ("PUSH " + $pkg.Name)
-  }
-  else {
-    dotnet nuget push $pkg.FullName --api-key $ApiKey --source $Source --skip-duplicate
-    if ($LASTEXITCODE -ne 0) {
-      throw ("dotnet nuget push failed: " + $pkg.Name)
-    }
-  }
-}
-
-$snupkgs = Get-ChildItem -Path ".\\artifacts\\DeepSeek.OCR2*.snupkg" -ErrorAction SilentlyContinue | Where-Object {
-  $_.Name -like "*.$Version.snupkg"
-}
-foreach ($pkg in $snupkgs) {
-  if ($DryRun) {
-    Write-Output ("PUSH " + $pkg.Name)
-  }
-  else {
-    dotnet nuget push $pkg.FullName --api-key $ApiKey --source $Source --skip-duplicate
-    if ($LASTEXITCODE -ne 0) {
-      throw ("dotnet nuget push failed: " + $pkg.Name)
-    }
-  }
-}
-
-if ($UnlistInternal) {
-  $ids = @(
-    "DeepSeek.OCR2.Core",
-    "DeepSeek.OCR2.Assets.Python.win-x64",
-    "DeepSeek.OCR2.Assets.Wheels.win-x64",
-    "DeepSeek.OCR2.Assets.Model"
-  )
-  foreach ($id in $ids) {
-    if ($DryRun) {
-      Write-Output ("UNLIST " + $id + " " + $Version)
-    }
-    else {
-      dotnet nuget delete $id $Version --api-key $ApiKey --source $Source --non-interactive
-      if ($LASTEXITCODE -ne 0) {
-        Write-Warning ("UNLIST failed (likely missing 'Unlist' permission or not an owner): " + $id + " " + $Version)
-        dotnet --version | Out-Null
-      }
-    }
-  }
-}
+& .\push.ps1 @pushArgs
 
 }
 finally {

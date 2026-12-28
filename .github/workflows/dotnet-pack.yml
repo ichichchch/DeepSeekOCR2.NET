@@ -11,28 +11,7 @@ jobs:
   pack:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-          dotnet-quality: "preview"
-      - name: Prepare local artifacts source
-        shell: pwsh
-        run: New-Item -ItemType Directory -Force -Path .\dotnet\artifacts | Out-Null
-      - name: Restore
-        run: dotnet restore .\dotnet\DeepSeek.OCR2.ci.slnf
-      - name: Build
-        run: dotnet build .\dotnet\DeepSeek.OCR2.ci.slnf -c Release --no-restore
-      - name: Pack
-        working-directory: dotnet
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File .\pack.ps1 -Configuration Release -Output artifacts -PackBundled
-      - name: NuGet smoke test (local artifacts)
-        run: dotnet build .\dotnet\tests\DeepSeek.OCR2.NuGetSmokeTest\DeepSeek.OCR2.NuGetSmokeTest.csproj -c Release
+      - uses: ./.github/actions/build-and-test
       - uses: actions/upload-artifact@v4
         with:
           name: nupkg
