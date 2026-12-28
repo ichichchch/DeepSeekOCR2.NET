@@ -2,8 +2,9 @@ param(
   [string]$Version,
   [string]$Source = "https://api.nuget.org/v3/index.json",
   [string]$ApiKey = $env:NUGET_API_KEY,
-  [switch]$UnlistInternal = $true,
+  [switch]$UnlistInternal,
   [bool]$IncludeBundled = $true,
+  [switch]$PackPlaceholderAssets,
   [switch]$DryRun
 )
 
@@ -42,12 +43,10 @@ if (-not $DryRun -and [string]::IsNullOrWhiteSpace($ApiKey)) {
   throw "ApiKey is required. Pass -ApiKey or set NUGET_API_KEY. If you used system/user environment variables (or setx), restart the terminal/VS; for current PowerShell session: `$env:NUGET_API_KEY='...`."
 }
 
-if ($IncludeBundled) {
-  & .\pack.ps1 -Configuration Release -Output artifacts -Version $Version -PackBundled
-}
-else {
-  & .\pack.ps1 -Configuration Release -Output artifacts -Version $Version
-}
+$packArgs = @("-Configuration", "Release", "-Output", "artifacts", "-Version", $Version)
+if ($IncludeBundled) { $packArgs += "-PackBundled" }
+if ($PackPlaceholderAssets) { $packArgs += "-PackPlaceholderAssets" }
+& .\pack.ps1 @packArgs
 
 $pushArgs = @{
   Version = $Version

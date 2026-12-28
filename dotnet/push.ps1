@@ -22,7 +22,10 @@ $packages = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.nupkg" -ErrorAction 
   ([string]::IsNullOrWhiteSpace($Version) -or $_.Name -like "*.$Version.nupkg")
 }
 
+$verifyScript = Join-Path $PSScriptRoot "verify-nupkg-content.ps1"
+
 foreach ($pkg in $packages) {
+  & $verifyScript -NupkgPath $pkg.FullName
   if ($DryRun) {
     Write-Output ("PUSH " + $pkg.Name)
   }
