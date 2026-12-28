@@ -41,6 +41,10 @@ if (-not [string]::IsNullOrWhiteSpace($Version)) {
 
 $projects = @(".\src\DeepSeek.OCR2\DeepSeek.OCR2.csproj")
 if ($PackBundled) {
+  $bundledDir = ".\src\DeepSeek.OCR2\Bundled"
+  if (-not (Test-Path $bundledDir) -or -not (Get-ChildItem $bundledDir -Recurse -File | Select-Object -First 1)) {
+    throw "PackBundled requires assets under $bundledDir (run bundle\prepare-bundled-assets.ps1 first); refusing to pack an empty shell package."
+  }
   $projects += ".\src\DeepSeek.OCR2.Bundled\DeepSeek.OCR2.Bundled.csproj"
 }
 if (-not ($SkipAssets -or $SkipAssetsPython)) {
