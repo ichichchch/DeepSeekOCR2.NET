@@ -228,6 +228,8 @@ HTTP 接口：
 
 ## 仓库维护者：本地打包 / 发布到 nuget.org
 
+> **已发布的 1.0.0 无法原地修正**：nuget.org 的版本内容与描述在发布后不可修改（api.nuget.org 的 PATCH 会被 CDN 边缘拒绝），永久删除也不再开放。因此 nuget.org 上 1.0.0 的三个空壳资产包已被 unlist 并附上说明性弃用信息，`DeepSeek.OCR2.Bundled` 1.0.0 附了同样说明；`DeepSeek.OCR2.Core` 与 `DeepSeek.OCR2` 的描述本就准确，未作改动。后续版本请依赖下述打包防线生成与内容一致的描述。
+
 打包（输出到 `dotnet/artifacts/`；资产未准备时会拒绝打包空壳资产包）：
 
 ```powershell
