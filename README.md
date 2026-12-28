@@ -12,11 +12,13 @@ DeepSeekOCR2.NET 是一个高性能 OCR 识别库，基于 **DeepSeek-OCR-2** �
 
 ### 1. 安装 NuGet 包
 
-推荐使用 `DeepSeek.OCR2` 包（包含 Core 与全部资产包；未随包分发的资产内容会在首次运行时自动引导获取）：
+nuget.org 上的公开包是 `DeepSeek.OCR2.Core`（核心客户端；首次运行会自动下载 Python 依赖与模型快照）：
 
 ```bash
-dotnet add package DeepSeek.OCR2
+dotnet add package DeepSeek.OCR2.Core
 ```
+
+需要离线资产（内置 Python / wheels / 模型快照）时，请使用私有源或本地打包版本，详见 [dotnet/README.md](dotnet/README.md)。
 
 ### 2. 基本使用
 

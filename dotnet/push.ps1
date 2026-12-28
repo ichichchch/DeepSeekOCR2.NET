@@ -3,11 +3,19 @@ param(
   [string]$Source = "https://api.nuget.org/v3/index.json",
   [string]$ApiKey = $env:NUGET_API_KEY,
   [bool]$IncludeBundled = $true,
+  [string[]]$PackageIds = @(),
   [switch]$UnlistInternal,
   [switch]$DryRun
 )
 
 $ErrorActionPreference = "Stop"
+
+function Test-PackageSelected {
+  param([string]$BaseName, [string[]]$Ids)
+  if ($null -eq $Ids -or $Ids.Count -eq 0) { return $true }
+  $id = $BaseName -replace '\.\d+\.\d+\.\d+.*$', ''
+  return ($Ids -contains $id)
+}
 
 Push-Location $PSScriptRoot
 try {
@@ -17,9 +25,11 @@ if (-not $DryRun -and [string]::IsNullOrWhiteSpace($ApiKey)) {
 }
 
 $packages = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.nupkg" -ErrorAction SilentlyContinue | Where-Object {
+  $_.Extension -eq ".nupkg" -and
   ($IncludeBundled -or $_.Name -notlike "DeepSeek.OCR2.Bundled.*") -and
   $_.Name -notlike "DeepSeek.OCR2.Full.*" -and
-  ([string]::IsNullOrWhiteSpace($Version) -or $_.Name -like "*.$Version.nupkg")
+  ([string]::IsNullOrWhiteSpace($Version) -or $_.Name -like "*.$Version.nupkg") -and
+  (Test-PackageSelected $_.BaseName $PackageIds)
 }
 
 $verifyScript = Join-Path $PSScriptRoot "verify-nupkg-content.ps1"
@@ -38,7 +48,9 @@ foreach ($pkg in $packages) {
 }
 
 $snupkgs = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.snupkg" -ErrorAction SilentlyContinue | Where-Object {
-  ([string]::IsNullOrWhiteSpace($Version) -or $_.Name -like "*.$Version.snupkg")
+  $_.Extension -eq ".snupkg" -and
+  ([string]::IsNullOrWhiteSpace($Version) -or $_.Name -like "*.$Version.snupkg") -and
+  (Test-PackageSelected $_.BaseName $PackageIds)
 }
 foreach ($pkg in $snupkgs) {
   if ($DryRun) {
@@ -57,10 +69,11 @@ if ($UnlistInternal) {
     throw "Version is required for -UnlistInternal. Pass -Version or use publish-nuget.ps1."
   }
   $ids = @(
-    "DeepSeek.OCR2.Core",
+    "DeepSeek.OCR2",
     "DeepSeek.OCR2.Assets.Python.win-x64",
     "DeepSeek.OCR2.Assets.Wheels.win-x64",
-    "DeepSeek.OCR2.Assets.Model"
+    "DeepSeek.OCR2.Assets.Model",
+    "DeepSeek.OCR2.Bundled"
   )
   foreach ($id in $ids) {
     if ($DryRun) {

@@ -8,28 +8,28 @@ DeepSeek.OCR2 是一个高性能 OCR 识别库，基于 **DeepSeek-OCR-2** 模�
 
 ## 安装
 
-推荐使用 `DeepSeek.OCR2` 包（包含 Core 与全部资产包；未随包分发的资产内容会在首次运行时自动引导获取）：
-
-```powershell
-dotnet add package DeepSeek.OCR2
-```
-
-或者使用核心包（更小的包体，首次运行会自动下载所需组件）：
+nuget.org 上的公开包是 `DeepSeek.OCR2.Core`（核心客户端；首次运行会自动下载 Python 依赖与模型快照）：
 
 ```powershell
 dotnet add package DeepSeek.OCR2.Core
 ```
 
+`DeepSeek.OCR2`（meta 包）与三个资产包只用于**私有源 / 本地离线分发**，nuget.org 不再发布它们；需要时按下方「仓库维护者」章节自行打包后推送到私有源。
+
 ### 可用包说明
 
-- `DeepSeek.OCR2.Core`：核心客户端 + 自动环境配置（默认在线安装依赖）
-- `DeepSeek.OCR2`：meta 包 = Core + 全部资产包（是否含资产内容取决于所安装的包，见下方说明）
-- `DeepSeek.OCR2.Assets.Python.win-x64`：Windows 便携 Python 环境（可选）
-- `DeepSeek.OCR2.Assets.Wheels.win-x64`：离线依赖包（可选）
-- `DeepSeek.OCR2.Assets.Model`：模型快照（可选）
-- `DeepSeek.OCR2.Bundled`：单包离线版本（包体较大，适合私有源）
+nuget.org 只发布核心包，其余包用于私有源 / 本地离线分发：
 
-> **关于 nuget.org 上这些包的实际内容**：模型与 torch 依赖的体积远超 nuget.org 单包上限（250 MB），因此 nuget.org 上发布的三个资产包（`Assets.Python.win-x64` / `Assets.Wheels.win-x64` / `Assets.Model`）为「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容；`DeepSeek.OCR2.Bundled` 只内嵌了 Python 运行时，不含 torch/离线 wheel 与模型快照。缺少的组件会在首次运行时自动获取（安装 Python 依赖、下载模型快照）。需要完整离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产后重新打包（此时包描述会标明包含离线内容），或通过私有源分发。
+| 包 | 发布渠道 | 说明 |
+| --- | --- | --- |
+| `DeepSeek.OCR2.Core` | **nuget.org** | 核心客户端 + 自动环境配置（默认在线安装依赖） |
+| `DeepSeek.OCR2` | 私有源 | meta 包 = Core + 全部资产包（是否含资产内容取决于所安装的包，见下方说明） |
+| `DeepSeek.OCR2.Assets.Python.win-x64` | 私有源 | Windows 便携 Python 环境（可选） |
+| `DeepSeek.OCR2.Assets.Wheels.win-x64` | 私有源 | 离线依赖包（可选） |
+| `DeepSeek.OCR2.Assets.Model` | 私有源 | 模型快照（可选） |
+| `DeepSeek.OCR2.Bundled` | 私有源 / 本地 | 单包离线版本（包体较大，需要本地准备资产后打包） |
+
+> **为什么 nuget.org 只发 Core**：模型与 torch 依赖的体积远超 nuget.org 单包上限（250 MB），公开的资产包只能退化成「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容，很容易被误认为拿到了离线资源。现在 nuget.org 上只有描述与内容一致的 `DeepSeek.OCR2.Core`；缺少的组件在首次运行时自动获取（安装 Python 依赖、下载模型快照）。需要完整离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产后重新打包（此时包描述会标明包含离线内容），或推送到私有源。
 
 ## 先决条件
 
@@ -229,6 +229,8 @@ HTTP 接口：
 ## 仓库维护者：本地打包 / 发布到 nuget.org
 
 > **已发布的 1.0.0 无法原地修正**：nuget.org 的版本内容与描述在发布后不可修改（api.nuget.org 的 PATCH 会被 CDN 边缘拒绝），永久删除也不再开放。因此 nuget.org 上 1.0.0 的三个空壳资产包已被 unlist 并附上说明性弃用信息，`DeepSeek.OCR2.Bundled` 1.0.0 附了同样说明；`DeepSeek.OCR2.Core` 与 `DeepSeek.OCR2` 的描述本就准确，未作改动。后续版本请依赖下述打包防线生成与内容一致的描述。
+>
+> **1.0.1 起的发布策略**：nuget.org 只发布 `DeepSeek.OCR2.Core`（含符号包）；meta 包与资产包改为私有源 / 本地离线分发场景。1.0.0 的 `DeepSeek.OCR2`（meta）已被 unlist，因为它会拉起三个空壳资产包；带明确版本的依赖不受影响（unlist 只影响搜索结果与不带版本的版本解析）。
 
 打包（输出到 `dotnet/artifacts/`；资产未准备时会拒绝打包空壳资产包）：
 
@@ -242,7 +244,7 @@ CI / 无资产环境下发布「集成占位」形态的资产包（描述会如
 pwsh .\dotnet\pack.ps1 -Configuration Release -Output artifacts -PackPlaceholderAssets
 ```
 
-发布（脚本会先校验每个包的描述与内容一致，再打包、推送；如需把内部依赖包设为 unlisted，显式传 `-UnlistInternal`）：
+发布到 nuget.org（默认只推送 `DeepSeek.OCR2.Core`；脚本会先校验每个包的描述与内容一致，再打包、推送）：
 
 ```powershell
 $env:NUGET_API_KEY = "<your-nuget-api-key>"
@@ -252,27 +254,34 @@ pwsh .\dotnet\publish-nuget.ps1 -Version x.y.z
 如你在“系统环境变量/用户环境变量”里设置了 `NUGET_API_KEY`（或用 `setx`），需要重启当前终端/Visual Studio 才会生效。
 如果 unlist 阶段返回 403，通常是 API Key 缺少 Unlist 权限，或当前账号不是这些包的 Owner。
 
-跳过发布超大 bundled 包：
-
-```powershell
-pwsh .\dotnet\publish-nuget.ps1 -Version x.y.z -IncludeBundled:$false
-```
-
-只推送（不做 unlist、不自动 pack，适合你自己控制流程）：
+推送到私有源并发布全部包（Core + meta + 资产包；没有本地资产时加 `-PackPlaceholderAssets`）：
 
 ```powershell
 $env:NUGET_API_KEY = "<your-nuget-api-key>"
-pwsh .\dotnet\push.ps1
+pwsh .\dotnet\publish-nuget.ps1 -Version x.y.z -Source <your-private-feed> -AllPackages -PackPlaceholderAssets
+```
+
+发布全部包时跳过超大 bundled 包：
+
+```powershell
+pwsh .\dotnet\publish-nuget.ps1 -Version x.y.z -Source <your-private-feed> -AllPackages -IncludeBundled:$false
+```
+
+只推送指定包（不做 unlist、不自动 pack，适合你自己控制流程）：
+
+```powershell
+$env:NUGET_API_KEY = "<your-nuget-api-key>"
+pwsh .\dotnet\push.ps1 -PackageIds @("DeepSeek.OCR2.Core","DeepSeek.OCR2")
 ```
 
 GitHub Actions 自动发布：
 
 - 在仓库 Secrets 配置 `NUGET_API_KEY`
-- 推送 tag `v*` 会触发发布工作流
+- 推送 tag `v*` 会触发发布工作流，工作流只把 `DeepSeek.OCR2.Core` 推到 nuget.org
 
 ```powershell
-git tag v0.3.8
-git push origin v0.3.8
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 ## 许可证与归属

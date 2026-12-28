@@ -27,4 +27,6 @@ jobs:
           if (-not $metaPkg) { throw "Meta nupkg not found for version resolution" }
           $null = $metaPkg.Name -match '^DeepSeek\.OCR2\.(.+)\.nupkg$'
           $ver = $Matches[1]
-          & .\push.ps1 -Version $ver
+          # nuget.org only carries the public Core package; the meta and asset
+          # packages are distributed through private feeds or local builds.
+          & .\push.ps1 -Version $ver -PackageIds @("DeepSeek.OCR2.Core")

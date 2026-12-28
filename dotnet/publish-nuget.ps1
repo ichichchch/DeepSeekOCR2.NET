@@ -5,6 +5,8 @@ param(
   [switch]$UnlistInternal,
   [bool]$IncludeBundled = $true,
   [switch]$PackPlaceholderAssets,
+  [string[]]$PackageIds = @("DeepSeek.OCR2.Core"),
+  [switch]$AllPackages,
   [switch]$DryRun
 )
 
@@ -14,8 +16,8 @@ Push-Location $PSScriptRoot
 try {
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
-  $pkg = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2.*.nupkg" -ErrorAction SilentlyContinue | ForEach-Object {
-    $m = [regex]::Match($_.Name, '^DeepSeek\.OCR2\.([0-9]+\.[0-9]+\.[0-9]+)\.nupkg$')
+  $pkg = Get-ChildItem -Path ".\artifacts\DeepSeek.OCR2*.nupkg" -ErrorAction SilentlyContinue | ForEach-Object {
+    $m = [regex]::Match($_.Name, '^DeepSeek\.OCR2(?:\.[A-Za-z0-9\-\.]+)?\.([0-9]+\.[0-9]+\.[0-9]+)\.nupkg$')
     if ($m.Success) {
       [pscustomobject]@{ SemVer = [version]$m.Groups[1].Value }
     }
@@ -43,9 +45,18 @@ if (-not $DryRun -and [string]::IsNullOrWhiteSpace($ApiKey)) {
   throw "ApiKey is required. Pass -ApiKey or set NUGET_API_KEY. If you used system/user environment variables (or setx), restart the terminal/VS; for current PowerShell session: `$env:NUGET_API_KEY='...`."
 }
 
+if ($AllPackages) {
+  $PackageIds = @()
+}
+
 $packArgs = @("-Configuration", "Release", "-Output", "artifacts", "-Version", $Version)
-if ($IncludeBundled) { $packArgs += "-PackBundled" }
-if ($PackPlaceholderAssets) { $packArgs += "-PackPlaceholderAssets" }
+if ($AllPackages) {
+  if ($IncludeBundled) { $packArgs += "-PackBundled" }
+  if ($PackPlaceholderAssets) { $packArgs += "-PackPlaceholderAssets" }
+}
+else {
+  $packArgs += @("-SkipAssets", "-SkipMeta")
+}
 & .\pack.ps1 @packArgs
 
 $pushArgs = @{
@@ -55,6 +66,7 @@ $pushArgs = @{
   IncludeBundled = $IncludeBundled
   DryRun = $DryRun
   UnlistInternal = [bool]$UnlistInternal
+  PackageIds = $PackageIds
 }
 & .\push.ps1 @pushArgs
 
