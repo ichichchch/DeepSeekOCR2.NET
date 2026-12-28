@@ -347,8 +347,12 @@ class _Handler(BaseHTTPRequestHandler):
             caller_output_dir = body.get("output_dir")
             owns_temp_output = not bool(caller_output_dir)
 
-            base_size = int(body.get("base_size", 1024))
-            image_size = int(body.get("image_size", 768))
+            try:
+                base_size = int(body.get("base_size", 1024))
+                image_size = int(body.get("image_size", 768))
+            except (TypeError, ValueError):
+                _send_json(self, 400, {"error": "base_size and image_size must be integers"})
+                return
 
             crop_mode = bool(body.get("crop_mode", True))
             save_results = bool(body.get("save_results", False))
