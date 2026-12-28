@@ -30,6 +30,7 @@
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
+- 1.0.1: nuget.org now publishes only DeepSeek.OCR2.Core; the meta and asset packages move to private feeds or local offline builds
 - 1.0.0: first stable release
 - Fix orphan Python processes on startup failure/cancellation; stream pip progress to OutputDataReceived
 - Serialize concurrent inference and clean up temporary output directories
