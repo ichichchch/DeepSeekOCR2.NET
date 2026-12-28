@@ -26,7 +26,7 @@ runs:
       shell: pwsh
       working-directory: dotnet
       run: |
-        $packScriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\pack.ps1", "-Configuration", "Release", "-Output", "artifacts")
+        $packScriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\pack.ps1", "-Configuration", "Release", "-Output", "artifacts", "-PackPlaceholderAssets")
         $version = "${{ inputs.version }}"
         if ($version -match '^v?(\d+\.\d+\.\d+.*)$') {
           $packScriptArgs += @("-Version", $Matches[1])

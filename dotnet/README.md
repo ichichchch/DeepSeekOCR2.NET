@@ -8,7 +8,7 @@ DeepSeek.OCR2 是一个高性能 OCR 识别库，基于 **DeepSeek-OCR-2** 模�
 
 ## 安装
 
-推荐使用 `DeepSeek.OCR2` 包（自动包含所需依赖）：
+推荐使用 `DeepSeek.OCR2` 包（包含 Core 与全部资产包；未随包分发的资产内容会在首次运行时自动引导获取）：
 
 ```powershell
 dotnet add package DeepSeek.OCR2
@@ -23,11 +23,13 @@ dotnet add package DeepSeek.OCR2.Core
 ### 可用包说明
 
 - `DeepSeek.OCR2.Core`：核心客户端 + 自动环境配置（默认在线安装依赖）
-- `DeepSeek.OCR2`：完整包 = Core + 离线资产包（Python / wheels / 模型）
+- `DeepSeek.OCR2`：完整包 = Core + 资产包（Python / wheels / 模型）
 - `DeepSeek.OCR2.Assets.Python.win-x64`：Windows 便携 Python 环境（可选）
 - `DeepSeek.OCR2.Assets.Wheels.win-x64`：离线依赖包（可选）
 - `DeepSeek.OCR2.Assets.Model`：模型快照（可选）
-- `DeepSeek.OCR2.Bundled`：单包全量离线版本（包体较大，适合私有源）
+- `DeepSeek.OCR2.Bundled`：单包离线版本（含已准备的资产集，包体较大，适合私有源）
+
+> **关于资产包的内容**：模型与 torch 依赖的体积远超 nuget.org 单包上限，因此 nuget.org 上发布的资产包为「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容，运行时会自动下载所需组件。需要真正离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产并重新打包（此时包描述会标明包含离线内容），或通过私有源分发。
 
 ## 先决条件
 
@@ -226,13 +228,19 @@ HTTP 接口：
 
 ## 仓库维护者：本地打包 / 发布到 nuget.org
 
-打包（输出到 `dotnet/artifacts/`）：
+打包（输出到 `dotnet/artifacts/`；资产未准备时会拒绝打包空壳资产包）：
 
 ```powershell
 pwsh .\dotnet\pack.ps1 -Configuration Release -Output artifacts
 ```
 
-发布（推荐，脚本会打包、推送，并把内部依赖包设为 unlisted）：
+CI / 无资产环境下发布「集成占位」形态的资产包（描述会如实标明不含内容）：
+
+```powershell
+pwsh .\dotnet\pack.ps1 -Configuration Release -Output artifacts -PackPlaceholderAssets
+```
+
+发布（脚本会先校验每个包的描述与内容一致，再打包、推送；如需把内部依赖包设为 unlisted，显式传 `-UnlistInternal`）：
 
 ```powershell
 $env:NUGET_API_KEY = "<your-nuget-api-key>"
