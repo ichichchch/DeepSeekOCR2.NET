@@ -30,6 +30,7 @@
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
+- 1.0.0: first stable release
 - Fix orphan Python processes on startup failure/cancellation; stream pip progress to OutputDataReceived
 - Serialize concurrent inference and clean up temporary output directories
 - Cache Python dependency bootstrap via stamp file to avoid redundant pip runs
