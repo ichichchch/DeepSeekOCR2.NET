@@ -262,13 +262,40 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
 
 def _read_json_body(handler: BaseHTTPRequestHandler):
     raw_length = handler.headers.get("Content-Length", "0") or "0"
-    content_length = int(raw_length)
+    try:
+        content_length = int(raw_length)
+    except ValueError:
+        # Body will not be read; drop the connection after responding.
+        handler.close_connection = True
+        raise ValueError(f"invalid Content-Length: {raw_length!r}")
     if content_length <= 0:
         return None
     if content_length > 256 * 1024 * 1024:
+        handler.close_connection = True
         raise ValueError("request body too large (max 256 MB)")
     raw = handler.rfile.read(content_length)
     return json.loads(raw.decode("utf-8"))
+
+
+def _drain_request_body(handler: BaseHTTPRequestHandler) -> None:
+    # Under HTTP/1.1 keep-alive the request body must be consumed before the
+    # response, otherwise unread bytes desync the next request on this connection.
+    try:
+        remaining = int(handler.headers.get("Content-Length", "0") or 0)
+    except ValueError:
+        handler.close_connection = True
+        return
+    if remaining <= 0:
+        return
+    if remaining > 1024 * 1024:
+        handler.close_connection = True
+        return
+    while remaining > 0:
+        chunk = handler.rfile.read(min(remaining, 65536))
+        if not chunk:
+            handler.close_connection = True
+            return
+        remaining -= len(chunk)
 
 
 def _send_json(handler: BaseHTTPRequestHandler, status: int, payload: dict):
@@ -297,14 +324,20 @@ def _image_suffix(image_bytes: bytes) -> str:
 
 
 class _Handler(BaseHTTPRequestHandler):
+    # Keep-alive avoids a close/reconnect race with .NET HttpClient connection
+    # pooling; every response path sends Content-Length, which 1.1 requires.
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
         if self.path == "/health":
             _send_json(self, 200, {"ok": True, "model_loaded": _MODEL is not None})
             return
+        _drain_request_body(self)
         _send_json(self, 404, {"error": "not found"})
 
     def do_POST(self):
         if self.path == "/warmup":
+            _drain_request_body(self)
             try:
                 _load_model(
                     self.server.model_name,
@@ -318,6 +351,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
 
         if self.path != "/ocr":
+            _drain_request_body(self)
             _send_json(self, 404, {"error": "not found"})
             return
 

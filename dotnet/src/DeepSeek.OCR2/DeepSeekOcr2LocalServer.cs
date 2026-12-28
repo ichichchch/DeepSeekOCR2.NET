@@ -160,7 +160,7 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
 
                 if (options.WarmupOnStart)
                 {
-                    await WarmupAsync(baseUri, options.OcrRequestTimeout, cancellationToken).ConfigureAwait(false);
+                    await WarmupAsync(baseUri, ResolveWarmupTimeout(options), cancellationToken).ConfigureAwait(false);
                 }
 
                 return new DeepSeekOcr2LocalServer(baseUri, process);
@@ -416,6 +416,18 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
 
         throw new TimeoutException(
             $"DeepSeek OCR2 server did not become ready within the startup timeout. Recent output:{Environment.NewLine}{outputTail.GetSnapshot()}");
+    }
+
+    private static TimeSpan ResolveWarmupTimeout(DeepSeekOcr2LocalServerOptions options)
+    {
+        // First-run warmup is dominated by the model download, so honor both budgets;
+        // either timeout set to "infinite" (<= zero) means no warmup cap.
+        if (options.OcrRequestTimeout <= TimeSpan.Zero || options.BootstrapDownloadTimeout <= TimeSpan.Zero)
+            return Timeout.InfiniteTimeSpan;
+
+        return options.OcrRequestTimeout > options.BootstrapDownloadTimeout
+            ? options.OcrRequestTimeout
+            : options.BootstrapDownloadTimeout;
     }
 
     private static async Task WarmupAsync(Uri baseUri, TimeSpan requestTimeout, CancellationToken cancellationToken)

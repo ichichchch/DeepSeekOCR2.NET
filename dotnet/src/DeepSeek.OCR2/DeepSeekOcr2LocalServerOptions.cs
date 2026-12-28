@@ -62,6 +62,8 @@ public sealed record DeepSeekOcr2LocalServerOptions
     /// <summary>
     /// When true, load the model on the Python server before StartAsync returns,
     /// so the first OCR request does not pay model download/loading latency.
+    /// The warmup timeout is the larger of OcrRequestTimeout and BootstrapDownloadTimeout,
+    /// since the first warmup is typically dominated by the model download.
     /// </summary>
     public bool WarmupOnStart { get; init; } = false;
 

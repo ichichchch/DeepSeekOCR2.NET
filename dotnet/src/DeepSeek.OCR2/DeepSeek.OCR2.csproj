@@ -36,6 +36,8 @@
 - Add WarmupOnStart option to preload model before StartAsync returns
 - Unify package versions and upgrade SourceLink to remove NU1902 advisory warning
 - Drop EOL net6.0 target framework (net6.0 consumers fall back to the netstandard2.0 asset)
+- Warmup timeout now uses the larger of OcrRequestTimeout and BootstrapDownloadTimeout (first run is dominated by model download)
+- Fix intermittent "The response ended prematurely" under sustained requests: Python server now speaks HTTP/1.1 keep-alive (previously closed per request, racing with .NET HttpClient connection pooling)
     </PackageReleaseNotes>
 
     <IsPackable>true</IsPackable>
