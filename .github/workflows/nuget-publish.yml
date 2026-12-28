@@ -27,4 +27,4 @@ jobs:
           if (-not $metaPkg) { throw "Meta nupkg not found for version resolution" }
           $null = $metaPkg.Name -match '^DeepSeek\.OCR2\.(.+)\.nupkg$'
           $ver = $Matches[1]
-          & .\push.ps1 -Version $ver -UnlistInternal
+          & .\push.ps1 -Version $ver
