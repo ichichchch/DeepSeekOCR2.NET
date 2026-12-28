@@ -23,13 +23,13 @@ dotnet add package DeepSeek.OCR2.Core
 ### 可用包说明
 
 - `DeepSeek.OCR2.Core`：核心客户端 + 自动环境配置（默认在线安装依赖）
-- `DeepSeek.OCR2`：完整包 = Core + 资产包（Python / wheels / 模型）
+- `DeepSeek.OCR2`：meta 包 = Core + 全部资产包（是否含资产内容取决于所安装的包，见下方说明）
 - `DeepSeek.OCR2.Assets.Python.win-x64`：Windows 便携 Python 环境（可选）
 - `DeepSeek.OCR2.Assets.Wheels.win-x64`：离线依赖包（可选）
 - `DeepSeek.OCR2.Assets.Model`：模型快照（可选）
-- `DeepSeek.OCR2.Bundled`：单包离线版本（含已准备的资产集，包体较大，适合私有源）
+- `DeepSeek.OCR2.Bundled`：单包离线版本（包体较大，适合私有源）
 
-> **关于资产包的内容**：模型与 torch 依赖的体积远超 nuget.org 单包上限，因此 nuget.org 上发布的资产包为「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容，运行时会自动下载所需组件。需要真正离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产并重新打包（此时包描述会标明包含离线内容），或通过私有源分发。
+> **关于 nuget.org 上这些包的实际内容**：模型与 torch 依赖的体积远超 nuget.org 单包上限（250 MB），因此 nuget.org 上发布的三个资产包（`Assets.Python.win-x64` / `Assets.Wheels.win-x64` / `Assets.Model`）为「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容；`DeepSeek.OCR2.Bundled` 只内嵌了 Python 运行时，不含 torch/离线 wheel 与模型快照。缺少的组件会在首次运行时自动获取（安装 Python 依赖、下载模型快照）。需要完整离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产后重新打包（此时包描述会标明包含离线内容），或通过私有源分发。
 
 ## 先决条件
 
