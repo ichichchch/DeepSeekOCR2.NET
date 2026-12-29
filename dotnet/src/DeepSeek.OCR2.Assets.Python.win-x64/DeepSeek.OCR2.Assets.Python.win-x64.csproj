@@ -35,9 +35,13 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
+    <!-- __pycache__ and the downloaded embed zip are excluded: the bytecode
+         caches are regenerated on first run, and shipping them pushes the
+         package paths past the Windows MAX_PATH limit during restore. -->
     <None Include="..\DeepSeek.OCR2\Bundled\python\win-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\python\win-x64\**\__pycache__\**;..\DeepSeek.OCR2\Bundled\python\win-x64\**\python-*-embed-amd64.zip"
           Pack="true"
-          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\python\win-x64\%(RecursiveDir)%(Filename)%(Extension)" />
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\python\win-x64\" />
   </ItemGroup>
 
   <ItemGroup>

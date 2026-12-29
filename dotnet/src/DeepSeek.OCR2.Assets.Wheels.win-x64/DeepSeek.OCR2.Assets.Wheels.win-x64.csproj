@@ -35,8 +35,9 @@
 
   <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
     <None Include="..\DeepSeek.OCR2\Bundled\wheels\win-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\wheels\win-x64\**\__pycache__\**"
           Pack="true"
-          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\wheels\win-x64\%(RecursiveDir)%(Filename)%(Extension)" />
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\wheels\win-x64\" />
   </ItemGroup>
 
   <ItemGroup>

@@ -35,8 +35,9 @@
 
   <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
     <None Include="..\DeepSeek.OCR2\Bundled\models\DeepSeek-OCR-2\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\models\DeepSeek-OCR-2\.cache\**"
           Pack="true"
-          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\models\DeepSeek-OCR-2\%(RecursiveDir)%(Filename)%(Extension)" />
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\models\DeepSeek-OCR-2\" />
   </ItemGroup>
 
   <ItemGroup>

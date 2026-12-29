@@ -63,7 +63,7 @@
   <ItemGroup Condition="Exists('Bundled') AND '$(IncludeBundledAssets)' == 'true'">
     <None Include="Bundled\**\*"
           Pack="true"
-          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\%(RecursiveDir)%(Filename)%(Extension)"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\"
           PackageCopyToOutput="true" />
   </ItemGroup>
 
