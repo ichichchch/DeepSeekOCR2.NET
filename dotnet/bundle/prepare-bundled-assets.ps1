@@ -12,6 +12,13 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+function Write-Utf8NoBom {
+  param([string]$Path, [string]$Content)
+  # A BOM in a ._pth file corrupts its first path entry, which breaks the
+  # embedded interpreter ("No module named 'encodings'"), so write raw UTF-8.
+  [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $out = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDir))
 New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -43,7 +50,7 @@ if ($pth) {
   if ($lines -notcontains "Lib\site-packages") { $lines = @("Lib\site-packages") + $lines }
   $lines = $lines | ForEach-Object { if ($_ -eq "#import site") { "import site" } else { $_ } }
   if ($lines -notcontains "import site") { $lines += "import site" }
-  Set-Content -Path $pth.FullName -Value ($lines -join "`r`n") -Encoding UTF8
+  Write-Utf8NoBom -Path $pth.FullName -Content ($lines -join "`r`n")
 }
 
 $needPip = (-not $SkipTorch) -or (-not $SkipModel)
@@ -71,16 +78,29 @@ if (-not $SkipModel) {
   New-Item -ItemType Directory -Force -Path $hfTarget | Out-Null
 
   & $pythonExe -m pip install --upgrade huggingface_hub --target $hfTarget
+  if ($LASTEXITCODE -ne 0) { throw "pip install huggingface_hub failed (exit $LASTEXITCODE)" }
 
-  $oldPyPath = $env:PYTHONPATH
-  if ([string]::IsNullOrWhiteSpace($oldPyPath)) { $env:PYTHONPATH = $hfTarget } else { $env:PYTHONPATH = "$hfTarget;$oldPyPath" }
+  # An embeddable Python with a ._pth file ignores PYTHONPATH, so the temporary
+  # target directory has to be exposed through the ._pth file itself.
+  $pthFile = Get-ChildItem -Path $pythonDir -Filter "python*._pth" | Select-Object -First 1
+  if ($null -eq $pthFile) { throw "No ._pth file found in $pythonDir" }
+
+  $pthLines = @(Get-Content $pthFile.FullName)
+  $pthBackup = $pthLines -join "`r`n"
+  $relativeHfTarget = "../../../_temp/hf_hub"
+  $pthLines = @($pthLines | Where-Object { $_ -ne $relativeHfTarget })
+  $pthLines = @($pthLines | Where-Object { $_ -ne "import site" })
+  $pthLines += $relativeHfTarget
+  $pthLines += "import site"
+  Write-Utf8NoBom -Path $pthFile.FullName -Content ($pthLines -join "`r`n")
 
   try {
     & $pythonExe (Join-Path $PSScriptRoot "snapshot_hf_model.py") --model $ModelId --out $modelDir
+    if ($LASTEXITCODE -ne 0) { throw "snapshot_hf_model.py failed (exit $LASTEXITCODE)" }
   }
   finally {
-    $env:PYTHONPATH = $oldPyPath
-    Remove-Item -Recurse -Force $hfTarget
+    Write-Utf8NoBom -Path $pthFile.FullName -Content $pthBackup
+    Remove-Item -Recurse -Force $hfTarget -ErrorAction SilentlyContinue
   }
 }
 
