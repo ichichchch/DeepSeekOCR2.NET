@@ -8,13 +8,70 @@ DeepSeek.OCR2 是一个高性能 OCR 识别库，基于 **DeepSeek-OCR-2** 模�
 
 ## 安装
 
-nuget.org 上的公开包是 `DeepSeek.OCR2.Core`（核心客户端；首次运行会自动下载 Python 依赖与模型快照）：
+按目标机器的网络情况选择一条安装路线。三条路线装好后的 C# API 完全一致，运行时自动识别资产来源，代码无需区分；所有包版本号同步发布，各包保持同一版本即可。
+
+### 路线一：在线机器（默认）
+
+直接从 nuget.org 安装核心包，无需任何额外配置——缺 Python 时自动安装嵌入式运行时，缺依赖时 pip 安装，缺模型时自动下载快照：
 
 ```powershell
 dotnet add package DeepSeek.OCR2.Core
 ```
 
-`DeepSeek.OCR2`（meta 包）与三个资产包只用于**私有源 / 本地离线分发**，nuget.org 不再发布它们；需要时按下方「仓库维护者」章节自行打包后推送到私有源。
+### 路线二：内网机器（可访问私有源）
+
+私有源上需发布全部 5 个包（打包与推送方法见文末「仓库维护者」章节）。先在解决方案根目录放一个 `NuGet.config`，只保留私有源：
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="private" value="https://你的私有源地址" />
+  </packageSources>
+</configuration>
+```
+
+然后引用 meta 包（= Core + 全部三个资产包）：
+
+```powershell
+dotnet add package DeepSeek.OCR2
+```
+
+构建时资产包会自动把 Python 运行时、wheels、模型快照复制到输出目录的 `DeepSeek.OCR2/bundled/` 下；运行时检测到 bundled 资产后会跳过全部在线引导（详见「离线/资产包的运行时行为」）。
+
+私有源的形式不限：文件共享、内网 BaGet / Azure Artifacts，或直接把放满 `.nupkg` 的文件夹路径当作 source 使用。
+
+### 路线三：物理隔离网络（拷两个文件进内网）
+
+无法访问任何 NuGet 源的机器，用 U 盘等把下面两个包文件拷贝进去（Bundled 传递依赖 Core，这两个文件即可自给）：
+
+- `DeepSeek.OCR2.Core.<版本>.nupkg`（约 130 KB）
+- `DeepSeek.OCR2.Bundled.<版本>.nupkg`（约 5.2 GB，单包含全部资产）
+
+在目标机上放进任意文件夹（例如 `D:\feed`），在 `NuGet.config` 中注册为本地源：
+
+```xml
+<packageSources>
+  <add key="local" value="D:\feed" />
+</packageSources>
+```
+
+```powershell
+dotnet add package DeepSeek.OCR2.Bundled
+```
+
+引用 `DeepSeek.OCR2.Bundled` 等价于引用 meta 包：同样的输出目录结构、同样的运行时行为，只是全部资产来自同一个 nupkg。
+
+### 半离线拼装（可选）
+
+三个资产包各自独立探测、独立生效，可以缺什么补什么，例如机器已有 Python、只缺依赖与模型：
+
+```powershell
+dotnet add package DeepSeek.OCR2.Core
+dotnet add package DeepSeek.OCR2.Assets.Wheels.win-x64
+dotnet add package DeepSeek.OCR2.Assets.Model
+```
 
 ### 可用包说明
 
@@ -27,7 +84,7 @@ nuget.org 只发布核心包，其余包用于私有源 / 本地离线分发：
 | `DeepSeek.OCR2.Assets.Python.win-x64` | 私有源 | Windows 便携 Python 环境（可选） |
 | `DeepSeek.OCR2.Assets.Wheels.win-x64` | 私有源 | 离线依赖包（可选） |
 | `DeepSeek.OCR2.Assets.Model` | 私有源 | 模型快照（可选） |
-| `DeepSeek.OCR2.Bundled` | 私有源 / 本地 | 单包离线版本（包体较大，需要本地准备资产后打包） |
+| `DeepSeek.OCR2.Bundled` | 私有源 / 本地 | 单包离线版本（全部资产打进一个包，体积约 5.2 GB，适合拷入隔离网络） |
 
 > **为什么 nuget.org 只发 Core**：模型与 torch 依赖的体积远超 nuget.org 单包上限（250 MB），公开的资产包只能退化成「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容，很容易被误认为拿到了离线资源。现在 nuget.org 上只有描述与内容一致的 `DeepSeek.OCR2.Core`；缺少的组件在首次运行时自动获取（安装 Python 依赖、下载模型快照）。需要完整离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产后重新打包（此时包描述会标明包含离线内容），或推送到私有源。
 

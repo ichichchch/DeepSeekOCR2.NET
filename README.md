@@ -18,7 +18,7 @@ nuget.org 上的公开包是 `DeepSeek.OCR2.Core`（核心客户端；首次运�
 dotnet add package DeepSeek.OCR2.Core
 ```
 
-需要离线资产（内置 Python / wheels / 模型快照）时，请使用私有源或本地打包版本，详见 [dotnet/README.md](dotnet/README.md)。
+离线与内网机器的安装路线（私有源 meta 包、隔离网络双文件）详见 [dotnet/README.md](dotnet/README.md)。
 
 ### 2. 基本使用
 
