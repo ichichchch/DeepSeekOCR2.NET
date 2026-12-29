@@ -91,6 +91,7 @@ Asset content: not included in this package.</Description>
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
+- 1.0.4: the description now shows how to install and use the package; the package README explains the three usage routes
 - 1.0.3: package-specific title, description, tags and README; every package description now states whether it ships asset files
 - 1.0.2: install guide now documents three usage routes (online nuget.org, private feed, air-gapped two-file feed); asset packaging fixes for contentFiles paths and MAX_PATH-safe excludes
 - 1.0.1: nuget.org now publishes only DeepSeek.OCR2.Core; the meta and asset packages move to private feeds or local offline builds

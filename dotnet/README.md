@@ -94,7 +94,7 @@ dotnet add package DeepSeek.OCR2.Assets.Model
 >
 > **描述会声明是否含资产**：每个包的描述末尾都有一行 `Asset content: included in this package.` / `Asset content: not included in this package.`，`verify-nupkg-content.ps1` 会拿它和包内实际文件比对——声明有却没有、声明没有却有，都会让打包失败。私有源上的同版本包因为真的带资产，描述会写成 included。
 >
-> **同名同版本、内容不同**：nuget.org 上的 `DeepSeek.OCR2` 与三个资产包 1.0.3 是集成形态，私有源上的同名同版本是含资产的完整包。内网机器请按路线二用 `<clear />` 只保留私有源，避免 NuGet 缓存命中另一份内容。
+> **同名同版本、内容不同**：nuget.org 上的 `DeepSeek.OCR2` 与三个资产包 1.0.4 是集成形态，私有源上的同名同版本是含资产的完整包。内网机器请按路线二用 `<clear />` 只保留私有源，避免 NuGet 缓存命中另一份内容。
 
 ## 先决条件
 
@@ -298,6 +298,7 @@ HTTP 接口：
 > **1.0.2 起的发布策略**：nuget.org 承载整条包线（Core + meta + 三个资产包 + Bundled），保证每个包 ID 在图库上都可见；其中资产包与 Bundled 以「集成形态」发布（不含资产内容，因单包体积远超图库约 250 MB 的上限），描述如实标注。含资产的完整包走私有源 / 本地离线分发。旧版本（0.x 与 1.0.0）已被 unlist：unlist 不影响按精确版本安装，只是不再出现在搜索与图库索引里。
 >
 > **1.0.3 起的描述策略**：每个包各写各的描述——标题、说明、标签、发行说明、包级 README 都按这个包自己的角色写，不再共用同一段模板文字。因为已发布版本的元数据不可改，这套描述从 1.0.3 起生效。描述末尾必须带一行 `Asset content: included in this package.` 或 `Asset content: not included in this package.`，`verify-nupkg-content.ps1` 据此双向校验描述与包内实际文件是否一致。
+> 1.0.4 起，核心包 `DeepSeek.OCR2.Core` 的描述直接给出安装与使用示例（一次性识别、会话复用、常用配置）以及三条使用路线，其包级 README 也按这三条路线展开。
 
 打包（输出到 `dotnet/artifacts/`；资产未准备时会拒绝打包空壳资产包）：
 
@@ -355,8 +356,8 @@ GitHub Actions 自动发布：
 - 工作流也支持手动触发（workflow_dispatch），此时版本号取自 `dotnet/Directory.Build.props` 的 `DeepSeekOcr2Version`
 
 ```powershell
-git tag v1.0.3
-git push origin v1.0.3
+git tag v1.0.4
+git push origin v1.0.4
 ```
 
 ## 许可证与归属
