@@ -31,6 +31,7 @@ Windows x64 only. On Linux and macOS, install Python 3.10 or newer yourself.
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;runtime;embeddable;offline;win-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.0.4: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.3: package-specific title, description, tags and README; the description now states whether the runtime files are part of the package
     </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
