@@ -50,6 +50,9 @@ sealed class Program
 
     public static async Task Main()
     {
+        TestPythonVersionPolicy();
+        Console.WriteLine("PASS python version policy");
+
         await TestClientContractAsync();
         Console.WriteLine("PASS contract");
 
@@ -63,6 +66,33 @@ sealed class Program
         await TestFakeServerIntegrationAsync();
         await TestStartupCancellationKillsProcessAsync();
         Console.WriteLine("ALL PASS");
+    }
+
+    private static void TestPythonVersionPolicy()
+    {
+        var supported = new[]
+        {
+            new Version(3, 10, 11),
+            new Version(3, 12, 0),
+            new Version(3, 13, 1),
+        };
+        foreach (var version in supported)
+        {
+            if (!PythonRuntimeBootstrapper.IsSupportedPythonVersion(version))
+                throw new InvalidOperationException($"Python {version} should be supported.");
+        }
+
+        var rejected = new[]
+        {
+            new Version(3, 9, 18),
+            new Version(3, 14, 6), // conda base that broke bootstrap with torch==2.6.0
+            new Version(4, 0, 0),
+        };
+        foreach (var version in rejected)
+        {
+            if (PythonRuntimeBootstrapper.IsSupportedPythonVersion(version))
+                throw new InvalidOperationException($"Python {version} should be rejected.");
+        }
     }
 
     private static async Task TestClientContractAsync()

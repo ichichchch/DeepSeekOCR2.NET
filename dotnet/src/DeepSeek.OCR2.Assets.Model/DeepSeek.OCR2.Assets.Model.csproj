@@ -30,6 +30,7 @@ Model licence and attribution follow the upstream repository.
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;model;offline;huggingface;weights</PackageTags>
     <PackageReleaseNotes>
+- 1.0.5: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.4: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.3: package-specific title, description, tags and README; the description now states whether the model files are part of the package
     </PackageReleaseNotes>

@@ -76,6 +76,8 @@ Supported input: image files (JPG, PNG, BMP, GIF, WebP, TIFF) and raw image byte
 
 Target frameworks: netstandard2.0, net8.0 and net10.0. Inference is local and CPU-based by default; switch to Device = "cuda" when a CUDA toolchain is present.
 
+The local Python server needs a Python 3.10-3.13 interpreter - on Windows an embedded one is downloaded automatically when no supported interpreter is installed, on Linux/macOS install it yourself.
+
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;llm;vision;transformers;python;vllm;http;client;library</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
@@ -91,6 +93,7 @@ Asset content: not included in this package.</Description>
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
+- 1.0.5: Python auto-detection now accepts only 3.10-3.13 (the pinned torch 2.6.0 / tokenizers 0.20.3 dependencies publish no wheels for Python 3.14+, which made bootstrap fail with "No matching distribution found for torch==2.6.0"); a venv left behind by a different interpreter version is now rebuilt automatically; Windows machines without a supported interpreter fall back to the downloaded portable runtime
 - 1.0.4: the description now shows how to install and use the package; the package README explains the three usage routes
 - 1.0.3: package-specific title, description, tags and README; every package description now states whether it ships asset files
 - 1.0.2: install guide now documents three usage routes (online nuget.org, private feed, air-gapped two-file feed); asset packaging fixes for contentFiles paths and MAX_PATH-safe excludes
@@ -110,6 +113,10 @@ Asset content: not included in this package.</Description>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeepSeek.OCR2.ClientContractTest" />
+  </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Python\**\*.py" />

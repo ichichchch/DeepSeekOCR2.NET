@@ -11,6 +11,18 @@ namespace DeepSeek.OCR2;
 
 internal static class PythonRuntimeBootstrapper
 {
+    // The pinned runtime requirements (torch 2.6.0, tokenizers 0.20.3) publish wheels only up to
+    // cp313; interpreters outside this range fail pip resolution with "No matching distribution".
+    internal const string SupportedPythonRange = "3.10-3.13";
+
+    internal static bool IsSupportedPythonVersion(Version version) =>
+        version is not null && version.Major == 3 && version.Minor >= 10 && version.Minor <= 13;
+
+    private const string NotFoundMessage =
+        "A Python interpreter in the " + SupportedPythonRange + " range was not found. " +
+        "The pinned Python dependencies publish no wheels outside that range, so Python 3.14+ is skipped. " +
+        "Install Python in the supported range or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.";
+
     public static async Task<string> ResolvePythonExecutableAsync(DeepSeekOcr2LocalServerOptions options, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(options.PythonExecutablePath))
@@ -27,10 +39,10 @@ internal static class PythonRuntimeBootstrapper
         }
 
         if (!options.AutoSetupPython)
-            throw new InvalidOperationException("Python 3.10+ was not found. Install Python 3.10+ or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.");
+            throw new InvalidOperationException(NotFoundMessage);
 
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            throw new InvalidOperationException("Python 3.10+ was not found. Install Python 3.10+ or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.");
+            throw new InvalidOperationException(NotFoundMessage);
 
         return await EnsurePortablePythonOnWindowsAsync(options, cancellationToken).ConfigureAwait(false);
     }
@@ -48,7 +60,7 @@ internal static class PythonRuntimeBootstrapper
             var result = await ProcessUtil.RunPythonAsync(
                 pythonExe,
                 string.Empty,
-                new[] { "-c", "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" },
+                new[] { "-c", "import sys; sys.exit(0 if (sys.version_info.major == 3 and 10 <= sys.version_info.minor <= 13) else 1)" },
                 outputCallback: null,
                 cancellationToken).ConfigureAwait(false);
             return result.ExitCode == 0;

@@ -94,12 +94,12 @@ dotnet add package DeepSeek.OCR2.Assets.Model
 >
 > **描述会声明是否含资产**：每个包的描述末尾都有一行 `Asset content: included in this package.` / `Asset content: not included in this package.`，`verify-nupkg-content.ps1` 会拿它和包内实际文件比对——声明有却没有、声明没有却有，都会让打包失败。私有源上的同版本包因为真的带资产，描述会写成 included。
 >
-> **同名同版本、内容不同**：nuget.org 上的 `DeepSeek.OCR2` 与三个资产包 1.0.4 是集成形态，私有源上的同名同版本是含资产的完整包。内网机器请按路线二用 `<clear />` 只保留私有源，避免 NuGet 缓存命中另一份内容。
+> **同名同版本、内容不同**：nuget.org 上的 `DeepSeek.OCR2` 与三个资产包 1.0.5 是集成形态，私有源上的同名同版本是含资产的完整包。内网机器请按路线二用 `<clear />` 只保留私有源，避免 NuGet 缓存命中另一份内容。
 
 ## 先决条件
 
 - **Windows**：无需预装 Python，首次运行会自动配置所需环境
-- **Linux/macOS**：需要预装 Python 3.10+（启动时会校验版本，低于 3.10 直接报错；便携 Python 自动下载仅支持 Windows）
+- **Linux/macOS**：需要预装 Python 3.10–3.13（启动时会校验版本范围：低于 3.10 直接报错；3.14+ 会因钉选的 torch 2.6.0 / tokenizers 0.20.3 没有 cp314 wheel 而被跳过；便携 Python 自动下载仅支持 Windows）
 - **首次运行**：会自动下载模型和依赖项，请耐心等待
 
 ## 快速开始
@@ -299,6 +299,7 @@ HTTP 接口：
 >
 > **1.0.3 起的描述策略**：每个包各写各的描述——标题、说明、标签、发行说明、包级 README 都按这个包自己的角色写，不再共用同一段模板文字。因为已发布版本的元数据不可改，这套描述从 1.0.3 起生效。描述末尾必须带一行 `Asset content: included in this package.` 或 `Asset content: not included in this package.`，`verify-nupkg-content.ps1` 据此双向校验描述与包内实际文件是否一致。
 > 1.0.4 起，核心包 `DeepSeek.OCR2.Core` 的描述直接给出安装与使用示例（一次性识别、会话复用、常用配置）以及三条使用路线，其包级 README 也按这三条路线展开。
+> 1.0.5 起，Python 解释器自动探测只接受 3.10–3.13：钉选的 torch 2.6.0 / tokenizers 0.20.3 没有 cp314+ 的 wheel，3.14+ 会在 pip 安装阶段失败（`No matching distribution found for torch==2.6.0`）；Windows 上探测不到合用解释器时自动回退到下载的便携运行时，本地 venv 与解释器版本不匹配时会自动重建。
 
 打包（输出到 `dotnet/artifacts/`；资产未准备时会拒绝打包空壳资产包）：
 
@@ -356,8 +357,8 @@ GitHub Actions 自动发布：
 - 工作流也支持手动触发（workflow_dispatch），此时版本号取自 `dotnet/Directory.Build.props` 的 `DeepSeekOcr2Version`
 
 ```powershell
-git tag v1.0.4
-git push origin v1.0.4
+git tag v1.0.5
+git push origin v1.0.5
 ```
 
 ## 许可证与归属

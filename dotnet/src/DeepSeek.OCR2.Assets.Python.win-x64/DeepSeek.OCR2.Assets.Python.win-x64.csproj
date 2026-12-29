@@ -17,7 +17,7 @@
 
 This package carries the runtime itself: the prepared files are copied into your output directory under DeepSeek.OCR2/bundled/python/win-x64/ during the build, and the runner uses that runtime instead of downloading one, so the OCR stack stays self-contained on the machine and no administrator rights are needed to install Python system-wide.
 
-Windows x64 only. On Linux and macOS, install Python 3.10 or newer yourself.
+Windows x64 only. On Linux and macOS, install Python 3.10-3.13 yourself (the pinned torch stack publishes no wheels for Python 3.14+).
 
 Asset content: included in this package.</Description>
     <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The portable Python runtime for DeepSeek.OCR2 on Windows x64: the embeddable CPython 3.10.11 distribution that the local inference server runs on.
@@ -26,11 +26,12 @@ Installing this package removes the "install Python first" step. When the runtim
 
 This build from nuget.org carries the build integration only: the runtime files are not part of the package, because the prepared runtime does not fit the gallery's per-package size limit. The runner therefore bootstraps a Python runtime on first run when the machine has none. A build packed with prepared assets ships the embedded runtime content in this package instead.
 
-Windows x64 only. On Linux and macOS, install Python 3.10 or newer yourself.
+Windows x64 only. On Linux and macOS, install Python 3.10-3.13 yourself (the pinned torch stack publishes no wheels for Python 3.14+).
 
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;runtime;embeddable;offline;win-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.0.5: the description and README now ask for Python 3.10-3.13 on Linux/macOS, matching the interpreter range the runner accepts (the pinned torch stack has no wheels for 3.14+)
 - 1.0.4: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.3: package-specific title, description, tags and README; the description now states whether the runtime files are part of the package
     </PackageReleaseNotes>

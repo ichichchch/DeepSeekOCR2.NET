@@ -6,7 +6,7 @@ DeepSeek-OCR-2 的 .NET 客户端包：托管本地推理进程，直接用 C# �
 
 - 目标框架：`netstandard2.0`、`net8.0`、`net10.0`。
 - **Windows**：无需预装 Python，首次运行自动准备便携运行时、pip 安装依赖、拉取模型快照。
-- **Linux / macOS**：需自备 Python 3.10 以上版本（启动时校验版本）；便携运行时仅支持 Windows。
+- **Linux / macOS**：需自备 Python 3.10–3.13（启动时校验版本范围；钉选的 torch 2.6.0 / tokenizers 0.20.3 依赖最高只发到 cp313，3.14+ 无法安装）；便携运行时仅支持 Windows。
 
 ## 三条使用路线
 

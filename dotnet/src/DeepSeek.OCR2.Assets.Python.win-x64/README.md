@@ -13,7 +13,7 @@ DeepSeek.OCR2 在 Windows x64 上的**便携 Python 运行时**：可嵌入的 C
 
 ## 平台
 
-仅 Windows x64。Linux / macOS 请自行安装 Python 3.10 以上版本（启动时会校验版本）。
+仅 Windows x64。Linux / macOS 请自行安装 Python 3.10–3.13（启动时会校验版本范围；钉选的 torch 2.6.0 依赖最高只发到 cp313，3.14+ 无法安装）。
 
 ## 配套
 
