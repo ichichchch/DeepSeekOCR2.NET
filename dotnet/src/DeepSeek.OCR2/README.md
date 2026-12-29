@@ -4,15 +4,71 @@ DeepSeek-OCR-2 的 .NET 客户端包：托管本地推理进程，直接用 C# �
 
 本包只含托管代码与默认配置模板，**不含** Python 运行时、torch 依赖与模型权重；这些由本地服务在首次运行时自动补齐并缓存。
 
-## 安装
+- 目标框架：`netstandard2.0`、`net8.0`、`net10.0`。
+- **Windows**：无需预装 Python，首次运行自动准备便携运行时、pip 安装依赖、拉取模型快照。
+- **Linux / macOS**：需自备 Python 3.10 以上版本（启动时校验版本）；便携运行时仅支持 Windows。
+
+## 三条使用路线
+
+装好之后 C# API 完全一致，运行时自动识别资产来源，代码无需区分。三条路线按目标机器的网络情况选一条。
+
+### 路线一：在线机器（默认）
+
+直接装核心包，缺什么首次运行时自动补齐：
 
 ```bash
 dotnet add package DeepSeek.OCR2.Core
 ```
 
-- **Windows**：无需预装 Python，首次运行自动准备便携运行时、pip 安装依赖、拉取模型快照。
-- **Linux / macOS**：需自备 Python 3.10 以上版本（启动时校验版本）；便携运行时仅支持 Windows。
-- 目标框架：`netstandard2.0`、`net8.0`、`net10.0`。
+首次运行会下载 Python 运行时、pip 安装 torch 依赖、拉取 DeepSeek-OCR-2 模型快照并缓存到本地，之后再运行不再需要网络。这一路线的首次启动最慢（模型快照数 GB）。
+
+### 路线二：内网机器（可访问私有源）
+
+私有源上放齐整条包线（Core + meta + 三个资产包），在解决方案根目录放一个只保留私有源的 `NuGet.config`：
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="private" value="https://你的私有源地址" />
+  </packageSources>
+</configuration>
+```
+
+然后装 meta 包（= Core + 全部三个资产包）：
+
+```bash
+dotnet add package DeepSeek.OCR2
+```
+
+构建时资产包会把 Python 运行时、wheels、模型快照复制到输出目录 `DeepSeek.OCR2/bundled/`，运行时检测到它们就跳过全部在线引导。私有源形式不限：文件共享、内网 BaGet / Azure Artifacts，或直接用放满 `.nupkg` 的文件夹路径。
+
+> 同名同版本在不同源上内容不同：nuget.org 上的 `DeepSeek.OCR2` 与三个资产包是「集成形态」（只含构建集成、不含资产文件），私有源上同名同版本是含资产的完整包。内网机器务必用 `<clear />` 只保留私有源，避免 NuGet 缓存命中另一份内容。
+
+### 路线三：物理隔离网络（拷两个文件进内网）
+
+机器访问不到任何 NuGet 源时，用 U 盘等把下面两个包文件拷进去（Bundled 传递依赖 Core，这两个文件即可自给）：
+
+- `DeepSeek.OCR2.Core.<版本>.nupkg`（约 130 KB）
+- `DeepSeek.OCR2.Bundled.<版本>.nupkg`（约 5.2 GB，单包含全部资产）
+
+在目标机上放进任意文件夹（例如 `D:\feed`），注册为本地源：
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="local" value="D:\feed" />
+  </packageSources>
+</configuration>
+```
+
+```bash
+dotnet add package DeepSeek.OCR2.Bundled
+```
+
+引用 Bundled 等价于引用 meta 包：输出目录结构与运行时行为一致，只是全部资产来自同一个 nupkg，装完完全无需网络。
 
 ## 快速开始
 
@@ -41,17 +97,6 @@ var result = await session.Client.RecognizeAsync(request);
 Console.WriteLine(result.Text);
 ```
 
-## 主要类型
-
-| 类型 | 作用 |
-| --- | --- |
-| `DeepSeekOcr2` | 便捷入口：`RecognizeFileAsync`、`CreateSessionAsync` |
-| `DeepSeekOcr2Session` | 会话对象，持有服务、`HttpClient` 与客户端 |
-| `DeepSeekOcr2Client` | 执行识别的客户端（`RecognizeAsync`） |
-| `DeepSeekOcr2LocalServer` | 本地推理服务管理器（启动、停止、状态） |
-| `DeepSeekOcr2Request` / `DeepSeekOcr2Response` | 请求与结果模型 |
-| `DeepSeekOcr2LocalServerOptions` | 运行参数：设备、精度、超时、预热、离线资源目录 |
-
 ## 常用配置
 
 ```csharp
@@ -67,6 +112,17 @@ await using var session = await DeepSeekOcr2.CreateSessionAsync(options);
 ```
 
 默认配置模板随包复制到输出目录：`DeepSeek.OCR2/templates/deepseek-ocr2.defaults.json`。
+
+## 主要类型
+
+| 类型 | 作用 |
+| --- | --- |
+| `DeepSeekOcr2` | 便捷入口：`RecognizeFileAsync`、`CreateSessionAsync` |
+| `DeepSeekOcr2Session` | 会话对象，持有服务、`HttpClient` 与客户端 |
+| `DeepSeekOcr2Client` | 执行识别的客户端（`RecognizeAsync`） |
+| `DeepSeekOcr2LocalServer` | 本地推理服务管理器（启动、停止、状态） |
+| `DeepSeekOcr2Request` / `DeepSeekOcr2Response` | 请求与结果模型 |
+| `DeepSeekOcr2LocalServerOptions` | 运行参数：设备、精度、超时、预热、离线资源目录 |
 
 ## 支持的输入
 

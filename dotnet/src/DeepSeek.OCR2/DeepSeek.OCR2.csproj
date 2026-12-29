@@ -17,6 +17,51 @@
     <Copyright>Copyright (c) ichi</Copyright>
     <Description>The managed .NET client for DeepSeek-OCR-2: run OCR against images from C#, with the local inference process managed for you.
 
+Install:
+
+    dotnet add package DeepSeek.OCR2.Core
+
+Quick start - recognize one image:
+
+```csharp
+using DeepSeek.OCR2;
+
+var result = await DeepSeekOcr2.RecognizeFileAsync(@"D:\test.jpg");
+Console.WriteLine(result.Text);
+```
+
+Reuse one session for many images - the model is loaded only once:
+
+```csharp
+using DeepSeek.OCR2;
+
+await using var session = await DeepSeekOcr2.CreateSessionAsync();
+
+var request = DeepSeekOcr2Request.FromFile(@"D:\test.jpg") with { Prompt = "&lt;image&gt;\nFree OCR." };
+var result = await session.Client.RecognizeAsync(request);
+Console.WriteLine(result.Text);
+```
+
+Tune the run with options:
+
+```csharp
+var options = new DeepSeekOcr2LocalServerOptions
+{
+    Device = "cuda",         // "cpu" (default) or "cuda"
+    DType = "float16",       // "float32" (default) or "float16"
+    WarmupOnStart = true,    // load the model before returning
+    OcrRequestTimeout = TimeSpan.FromMinutes(60),
+};
+
+await using var session = await DeepSeekOcr2.CreateSessionAsync(options);
+```
+
+Three ways to deploy it:
+
+1. Online machines - install this package from nuget.org. The first run fetches the Python runtime, the dependencies and the model snapshot, caches them locally, and later runs need no network.
+2. Intranet machines with a private feed - put the whole package line on the private feed, keep only that source in NuGet.config with &lt;clear /&gt;, and install the meta package DeepSeek.OCR2. The assets are then copied into the output directory and nothing is downloaded at run time.
+3. Air-gapped networks - copy DeepSeek.OCR2.Core.&lt;version&gt;.nupkg and DeepSeek.OCR2.Bundled.&lt;version&gt;.nupkg into the network, register that folder as a local source, and install DeepSeek.OCR2.Bundled.
+
 What this package contains:
 
 - DeepSeekOcr2.RecognizeFileAsync and DeepSeekOcr2.CreateSessionAsync - one-shot recognition and reusable-session entry points.
@@ -26,6 +71,8 @@ What this package contains:
 - The default configuration template, copied into your output directory as DeepSeek.OCR2/templates/deepseek-ocr2.defaults.json.
 
 What this package does not contain: no Python runtime, no torch wheels, no model weights. On first use the local server bootstraps whatever is missing - an embedded Python runtime on Windows, pip-installed dependencies and the DeepSeek-OCR-2 snapshot from Hugging Face - caches it locally, and later runs start without network access.
+
+Supported input: image files (JPG, PNG, BMP, GIF, WebP, TIFF) and raw image bytes via DeepSeekOcr2Request.ImageBytes. PDF files are not accepted directly - render each page to an image first.
 
 Target frameworks: netstandard2.0, net8.0 and net10.0. Inference is local and CPU-based by default; switch to Device = "cuda" when a CUDA toolchain is present.
 
