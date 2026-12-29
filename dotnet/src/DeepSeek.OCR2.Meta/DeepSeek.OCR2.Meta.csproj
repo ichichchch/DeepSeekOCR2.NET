@@ -10,9 +10,25 @@
     <NoWarn>$(NoWarn);NU5128</NoWarn>
 
     <PackageId>DeepSeek.OCR2</PackageId>
-    <Title>DeepSeek OCR2 .NET Wrapper</Title>
-    <Description>Meta-package that pulls DeepSeek.OCR2.Core plus the three asset packages (Python runtime, offline wheels, model snapshot). Whether those packages carry their files depends on the distribution channel: a public gallery build ships integration-only packages and the runner fetches the missing components at first run, while a private feed or a locally packed build ships the assets.</Description>
-    <PackageTags>deepseek;ocr;offline;full;meta</PackageTags>
+    <Title>DeepSeek OCR2 .NET (Meta Package)</Title>
+    <Description>Meta package for DeepSeek.OCR2 on .NET: one reference that pulls in DeepSeek.OCR2.Core together with the three Windows asset packages - the portable Python runtime, the offline torch wheel set and the DeepSeek-OCR-2 model snapshot - at one matching version.
+
+What the package resolves to depends on the channel it was restored from:
+
+- nuget.org: integration-only build. The asset packages carry the MSBuild wiring but no asset files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner fetches the missing runtime, wheels and model on first use.
+- Private feed or locally packed build: the same package ids carry the real asset files, and the runner skips every online bootstrap step.
+
+Typical use:
+
+    dotnet add package DeepSeek.OCR2
+
+Referencing DeepSeek.OCR2.Core instead gives the same library without the asset packages; the runner then prepares Python, the dependencies and the model on first use.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;offline;full;meta;metapackage</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.3: package-specific title, description, tags and README; the description now spells out what the meta package resolves to on each distribution channel
+    </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -34,7 +50,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\README.md" Link="README.md" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
     <None Include="..\DeepSeek.OCR2\icon.png" Pack="true" PackagePath="" />
   </ItemGroup>

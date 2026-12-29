@@ -12,9 +12,26 @@
     <PackageId>DeepSeek.OCR2.Assets.Wheels.win-x64</PackageId>
     <Title>DeepSeek OCR2 Offline Wheels (win-x64)</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled offline wheels/torch for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for DeepSeek.OCR2 (win-x64) offline wheels (torch and Python dependencies). This build ships the copy-through targets only, without wheel files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner installs Python dependencies at first run when no offline wheels are present. A build packed with prepared assets ships the wheel content in this package instead.</Description>
-    <PackageTags>deepseek;ocr;python;torch;wheels;offline;win-x64</PackageTags>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">The offline wheel set for DeepSeek.OCR2 on Windows x64: the torch, torchvision and torchaudio builds together with the Python dependencies they need, downloaded ahead of time so that installation never touches a package index.
+
+This package carries the wheels themselves: the prepared files are copied into your output directory during the build, and the runner installs the Python dependencies from that local set with the index disabled, so the first run needs no PyPI access.
+
+Windows x64 only.
+
+Asset content: included in this package.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The offline wheel set for DeepSeek.OCR2 on Windows x64: the torch, torchvision and torchaudio builds together with the Python dependencies they need, downloaded ahead of time so that installation never touches a package index.
+
+When the wheels are present next to the client, the runner installs the Python dependencies from this local set with the index disabled, so the first run needs no PyPI access.
+
+This build from nuget.org carries the build integration only: the wheel files are not part of the package, because the prepared wheel set does not fit the gallery's per-package size limit. The runner therefore installs the dependencies from PyPI on first run when no local wheels are present. A build packed with prepared assets ships the wheel content in this package instead.
+
+Windows x64 only.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;python;torch;wheels;offline;win-x64;pypi</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.3: package-specific title, description, tags and README; the description now states whether the wheel files are part of the package
+    </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -29,7 +46,7 @@
 
   <ItemGroup>
     <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
-    <None Include="..\..\README.md" Link="README.md" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
   </ItemGroup>
 

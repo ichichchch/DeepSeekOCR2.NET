@@ -11,11 +11,28 @@
     <NoDefaultExcludes>true</NoDefaultExcludes>
 
     <PackageId>DeepSeek.OCR2.Assets.Python.win-x64</PackageId>
-    <Title>DeepSeek OCR2 Python Runtime (win-x64)</Title>
+    <Title>DeepSeek OCR2 Portable Python Runtime (win-x64)</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled Python runtime for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek.OCR2 (win-x64) Python runtime. This build ships the copy-through targets only, without runtime files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner bootstraps a Python runtime at first run when none is present. A build packed with prepared assets ships the embedded runtime content in this package instead.</Description>
-    <PackageTags>deepseek;ocr;python;runtime;offline;win-x64</PackageTags>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">The portable Python runtime for DeepSeek.OCR2 on Windows x64: the embeddable CPython 3.10.11 distribution that the local inference server runs on.
+
+This package carries the runtime itself: the prepared files are copied into your output directory under DeepSeek.OCR2/bundled/python/win-x64/ during the build, and the runner uses that runtime instead of downloading one, so the OCR stack stays self-contained on the machine and no administrator rights are needed to install Python system-wide.
+
+Windows x64 only. On Linux and macOS, install Python 3.10 or newer yourself.
+
+Asset content: included in this package.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The portable Python runtime for DeepSeek.OCR2 on Windows x64: the embeddable CPython 3.10.11 distribution that the local inference server runs on.
+
+Installing this package removes the "install Python first" step. When the runtime is present next to the client, the runner uses it instead of downloading one, so the OCR stack stays self-contained on the machine and no administrator rights are needed to install Python system-wide.
+
+This build from nuget.org carries the build integration only: the runtime files are not part of the package, because the prepared runtime does not fit the gallery's per-package size limit. The runner therefore bootstraps a Python runtime on first run when the machine has none. A build packed with prepared assets ships the embedded runtime content in this package instead.
+
+Windows x64 only. On Linux and macOS, install Python 3.10 or newer yourself.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;python;runtime;embeddable;offline;win-x64</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.3: package-specific title, description, tags and README; the description now states whether the runtime files are part of the package
+    </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -30,7 +47,7 @@
 
   <ItemGroup>
     <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
-    <None Include="..\..\README.md" Link="README.md" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
   </ItemGroup>
 

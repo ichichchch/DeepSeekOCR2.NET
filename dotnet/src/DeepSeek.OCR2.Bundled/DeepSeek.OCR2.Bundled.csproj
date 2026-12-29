@@ -10,11 +10,26 @@
     <NoWarn>$(NoWarn);NU5128</NoWarn>
 
     <PackageId>DeepSeek.OCR2.Bundled</PackageId>
-    <Title>DeepSeek OCR2 Bundled Assets</Title>
+    <Title>DeepSeek OCR2 Offline Distribution (win-x64)</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Offline distribution bundle for DeepSeek.OCR2: ships the prepared asset set (embedded Python runtime, plus wheels/torch and model snapshot when included at pack time) as copy-to-output content files.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">Offline distribution package for DeepSeek.OCR2. This build ships no asset files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner acquires the components it needs at first run. A build packed with prepared assets ships the asset content in this package instead.</Description>
-    <PackageTags>deepseek;ocr;python;torch;offline;model;bundled</PackageTags>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">The single-package offline distribution of DeepSeek.OCR2 for Windows x64: the portable Python runtime, the offline torch wheel set and the DeepSeek-OCR-2 model snapshot travel together in one package.
+
+This package carries the full asset set: the prepared files are copied into your output directory under DeepSeek.OCR2/bundled/ during the build, so the OCR stack needs no network at all - no Python download, no PyPI access, no model fetch. This is the simplest way to carry DeepSeek.OCR2 into an air-gapped network: copy this one .nupkg across the boundary, point a local folder source at it and restore.
+
+Referencing this package is equivalent to referencing the meta package: the same output layout and the same runtime behaviour, delivered as one file instead of four.
+
+Asset content: included in this package.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The single-package offline distribution of DeepSeek.OCR2 for Windows x64: the portable Python runtime, the offline torch wheel set and the DeepSeek-OCR-2 model snapshot travel together in one package.
+
+This build from nuget.org carries the build integration only: the asset files are not part of the package, because the prepared asset set exceeds the gallery's per-package size limit. The runner therefore acquires the components it needs at first run. A build packed with prepared assets ships the full asset content in this package instead, and that variant is the one intended for air-gapped transfer.
+
+Referencing this package is equivalent to referencing the meta package: the same output layout and the same runtime behaviour, delivered as one file instead of four.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;python;torch;offline;model;air-gapped;win-x64</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.3: package-specific title, description, tags and README; the description now states whether the asset files are part of the package
+    </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -31,7 +46,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\README.md" Link="README.md" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
     <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
   </ItemGroup>

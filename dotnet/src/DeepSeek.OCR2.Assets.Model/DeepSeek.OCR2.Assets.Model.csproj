@@ -12,9 +12,26 @@
     <PackageId>DeepSeek.OCR2.Assets.Model</PackageId>
     <Title>DeepSeek OCR2 Model Snapshot</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled DeepSeek-OCR-2 model snapshot for DeepSeek.OCR2. Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek-OCR-2 model snapshot. This build ships the copy-through targets only, without model files, because the prepared model snapshot exceeds the gallery's per-package size limit; the local runner downloads the model snapshot at first run when none is present. A build packed with prepared assets ships the model content in this package instead.</Description>
-    <PackageTags>deepseek;ocr;model;offline;huggingface</PackageTags>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">The DeepSeek-OCR-2 model snapshot for DeepSeek.OCR2: the weights and tokenizer files of the upstream deepseek-ai/DeepSeek-OCR-2 repository, packaged for offline use.
+
+This package carries the model itself: the prepared files are copied into your output directory under DeepSeek.OCR2/bundled/models/DeepSeek-OCR-2/ during the build. When the snapshot is present and ModelName is left at its default, the runner loads the local directory instead of downloading from Hugging Face, which removes the multi-gigabyte first-run download and lets the OCR stack work on machines without internet access.
+
+Model licence and attribution follow the upstream repository.
+
+Asset content: included in this package.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The DeepSeek-OCR-2 model snapshot for DeepSeek.OCR2: the weights and tokenizer files of the upstream deepseek-ai/DeepSeek-OCR-2 repository, packaged for offline use.
+
+When the snapshot is present next to the client and ModelName is left at its default, the runner loads the local directory instead of downloading from Hugging Face. That removes the multi-gigabyte first-run download and lets the OCR stack work on machines without internet access.
+
+This build from nuget.org carries the build integration only: the model files are not part of the package, because the prepared snapshot does not fit the gallery's per-package size limit. The runner therefore downloads the snapshot from Hugging Face on first run when no local copy is present. A build packed with prepared assets ships the model content in this package instead.
+
+Model licence and attribution follow the upstream repository.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;model;offline;huggingface;weights</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.3: package-specific title, description, tags and README; the description now states whether the model files are part of the package
+    </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -29,7 +46,7 @@
 
   <ItemGroup>
     <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
-    <None Include="..\..\README.md" Link="README.md" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
   </ItemGroup>
 

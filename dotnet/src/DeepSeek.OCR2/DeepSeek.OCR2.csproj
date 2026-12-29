@@ -10,13 +10,27 @@
     <IncludeBundledAssets>false</IncludeBundledAssets>
 
     <PackageId>DeepSeek.OCR2.Core</PackageId>
-    <Title>DeepSeek OCR2 .NET Wrapper</Title>
+    <Title>DeepSeek OCR2 .NET Client</Title>
     <Authors>ichi</Authors>
     <Company>ichi</Company>
     <Owners>ichi</Owners>
     <Copyright>Copyright (c) ichi</Copyright>
-    <Description>.NET client and local-runner wrapper for DeepSeek-OCR-2 (Python backend).</Description>
-    <PackageTags>deepseek;ocr;llm;vision;transformers;python;vllm;http;client</PackageTags>
+    <Description>The managed .NET client for DeepSeek-OCR-2: run OCR against images from C#, with the local inference process managed for you.
+
+What this package contains:
+
+- DeepSeekOcr2.RecognizeFileAsync and DeepSeekOcr2.CreateSessionAsync - one-shot recognition and reusable-session entry points.
+- DeepSeekOcr2Session, DeepSeekOcr2Client and DeepSeekOcr2LocalServer - keep one inference process alive and send many images through it.
+- DeepSeekOcr2Request and DeepSeekOcr2Response - request and result models.
+- DeepSeekOcr2LocalServerOptions - device, dtype, timeouts, warmup, offline-wheel and model-directory switches.
+- The default configuration template, copied into your output directory as DeepSeek.OCR2/templates/deepseek-ocr2.defaults.json.
+
+What this package does not contain: no Python runtime, no torch wheels, no model weights. On first use the local server bootstraps whatever is missing - an embedded Python runtime on Windows, pip-installed dependencies and the DeepSeek-OCR-2 snapshot from Hugging Face - caches it locally, and later runs start without network access.
+
+Target frameworks: netstandard2.0, net8.0 and net10.0. Inference is local and CPU-based by default; switch to Device = "cuda" when a CUDA toolchain is present.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;llm;vision;transformers;python;vllm;http;client;library</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -30,6 +44,7 @@
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
+- 1.0.3: package-specific title, description, tags and README; every package description now states whether it ships asset files
 - 1.0.2: install guide now documents three usage routes (online nuget.org, private feed, air-gapped two-file feed); asset packaging fixes for contentFiles paths and MAX_PATH-safe excludes
 - 1.0.1: nuget.org now publishes only DeepSeek.OCR2.Core; the meta and asset packages move to private feeds or local offline builds
 - 1.0.0: first stable release
@@ -54,7 +69,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\README.md" Link="README.md" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
     <None Include="icon.png" Pack="true" PackagePath="" />
     <None Include="Templates\**\*.json" Pack="true" PackagePath="contentFiles\any\any\DeepSeek.OCR2\templates\" PackageCopyToOutput="true" />
