@@ -14,7 +14,7 @@
     <Title>DeepSeek OCR2 Python Runtime (win-x64)</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
     <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled Python runtime for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek.OCR2 (win-x64) Python runtime. This build ships the copy-through targets only, without runtime files; the local runner bootstraps a Python runtime at first run when none is present. A build packed with prepared assets ships the embedded runtime content in this package instead.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek.OCR2 (win-x64) Python runtime. This build ships the copy-through targets only, without runtime files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner bootstraps a Python runtime at first run when none is present. A build packed with prepared assets ships the embedded runtime content in this package instead.</Description>
     <PackageTags>deepseek;ocr;python;runtime;offline;win-x64</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>

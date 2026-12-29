@@ -11,6 +11,7 @@ param(
   [switch]$SkipAssetsModel,
   [switch]$SkipMeta,
   [switch]$PackPlaceholderAssets,
+  [switch]$ForcePlaceholderContent,
   [string]$PythonVersion = "3.10.11",
   [ValidateSet("cpu","cu118")]
   [string]$TorchPreset = "cpu",
@@ -50,10 +51,19 @@ foreach ($file in $stale) {
 }
 if ($PackBundled) {
   $bundledDir = ".\src\DeepSeek.OCR2\Bundled"
-  if (-not (Test-Path $bundledDir) -or -not (Get-ChildItem $bundledDir -Recurse -File | Select-Object -First 1)) {
+  $bundledProject = ".\src\DeepSeek.OCR2.Bundled\DeepSeek.OCR2.Bundled.csproj"
+  $hasBundledAssets = (Test-Path $bundledDir) -and
+    ($null -ne (Get-ChildItem $bundledDir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1))
+  if ($hasBundledAssets -and -not $ForcePlaceholderContent) {
+    $projects += @{ Path = $bundledProject; ExtraArgs = @("-p:DeepSeekOcr2HasAssetContent=true") }
+  }
+  elseif ($PackPlaceholderAssets -or $ForcePlaceholderContent) {
+    Write-Warning ("Packing placeholder without asset content: {0} (the package description will state that no content is included)" -f $bundledProject)
+    $projects += @{ Path = $bundledProject; ExtraArgs = @("-p:DeepSeekOcr2HasAssetContent=false") }
+  }
+  else {
     throw "PackBundled requires assets under $bundledDir (run bundle\prepare-bundled-assets.ps1 first); refusing to pack an empty shell package."
   }
-  $projects += @{ Path = ".\src\DeepSeek.OCR2.Bundled\DeepSeek.OCR2.Bundled.csproj"; ExtraArgs = @("-p:DeepSeekOcr2HasAssetContent=true") }
 }
 $assetProjects = @(
   @{ Project = ".\src\DeepSeek.OCR2.Assets.Python.win-x64\DeepSeek.OCR2.Assets.Python.win-x64.csproj";
@@ -70,15 +80,13 @@ foreach ($asset in $assetProjects) {
   if ($asset.Skipped) { continue }
   $hasAssets = (Test-Path $asset.AssetDir) -and
     ($null -ne (Get-ChildItem $asset.AssetDir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1))
-  if (-not $hasAssets) {
-    if ($PackPlaceholderAssets) {
-      Write-Warning ("Packing placeholder without asset content: {0} (no files under {1}; the package description will state that no content is included)" -f $asset.Project, $asset.AssetDir)
-    }
-    else {
-      throw ("Assets project requires content under {0}. Run bundle\prepare-bundled-assets.ps1 first, pass -SkipAssets* to omit it, or pass -PackPlaceholderAssets to ship an explicit placeholder. Refusing to pack an empty shell package: {1}" -f $asset.AssetDir, $asset.Project)
-    }
+  if (-not $hasAssets -and -not $PackPlaceholderAssets -and -not $ForcePlaceholderContent) {
+    throw ("Assets project requires content under {0}. Run bundle\prepare-bundled-assets.ps1 first, pass -SkipAssets* to omit it, or pass -PackPlaceholderAssets to ship an explicit placeholder. Refusing to pack an empty shell package: {1}" -f $asset.AssetDir, $asset.Project)
   }
-  $contentFlag = if ($hasAssets) { "true" } else { "false" }
+  $contentFlag = if ($hasAssets -and -not $ForcePlaceholderContent) { "true" } else { "false" }
+  if ($contentFlag -eq "false") {
+    Write-Warning ("Packing placeholder without asset content: {0} (the package description will state that no content is included)" -f $asset.Project)
+  }
   $projects += @{ Path = $asset.Project; ExtraArgs = @("-p:DeepSeekOcr2HasAssetContent=$contentFlag") }
 }
 if (-not $SkipMeta) {

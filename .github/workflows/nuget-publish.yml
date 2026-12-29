@@ -16,7 +16,7 @@ jobs:
       - uses: ./.github/actions/build-and-test
         with:
           version: ${{ github.ref_name }}
-      - name: Push and unlist packages
+      - name: Push packages to nuget.org
         shell: pwsh
         working-directory: dotnet
         env:
@@ -27,6 +27,9 @@ jobs:
           if (-not $metaPkg) { throw "Meta nupkg not found for version resolution" }
           $null = $metaPkg.Name -match '^DeepSeek\.OCR2\.(.+)\.nupkg$'
           $ver = $Matches[1]
-          # nuget.org only carries the public Core package; the meta and asset
-          # packages are distributed through private feeds or local builds.
-          & .\push.ps1 -Version $ver -PackageIds @("DeepSeek.OCR2.Core")
+          # The public gallery carries the whole line so that every package id stays
+          # visible on the profile. The asset packages are published without their
+          # asset files, because the prepared asset set exceeds the gallery's
+          # per-package size limit; the real assets travel through private feeds or
+          # locally packed packages.
+          & .\push.ps1 -Version $ver -PackageIds @("DeepSeek.OCR2", "DeepSeek.OCR2.Core", "DeepSeek.OCR2.Assets.Python.win-x64", "DeepSeek.OCR2.Assets.Wheels.win-x64", "DeepSeek.OCR2.Assets.Model", "DeepSeek.OCR2.Bundled")

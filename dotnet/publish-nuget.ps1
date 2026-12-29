@@ -7,6 +7,7 @@ param(
   [switch]$PackPlaceholderAssets,
   [string[]]$PackageIds = @("DeepSeek.OCR2.Core"),
   [switch]$AllPackages,
+  [switch]$PublicGallery,
   [switch]$DryRun
 )
 
@@ -45,17 +46,34 @@ if (-not $DryRun -and [string]::IsNullOrWhiteSpace($ApiKey)) {
   throw "ApiKey is required. Pass -ApiKey or set NUGET_API_KEY. If you used system/user environment variables (or setx), restart the terminal/VS; for current PowerShell session: `$env:NUGET_API_KEY='...`."
 }
 
-if ($AllPackages) {
+if ($PublicGallery) {
+  $PackageIds = @(
+    "DeepSeek.OCR2",
+    "DeepSeek.OCR2.Core",
+    "DeepSeek.OCR2.Assets.Python.win-x64",
+    "DeepSeek.OCR2.Assets.Wheels.win-x64",
+    "DeepSeek.OCR2.Assets.Model",
+    "DeepSeek.OCR2.Bundled"
+  )
+}
+elseif ($AllPackages) {
   $PackageIds = @()
 }
 
-$packArgs = @("-Configuration", "Release", "-Output", "artifacts", "-Version", $Version)
-if ($AllPackages) {
-  if ($IncludeBundled) { $packArgs += "-PackBundled" }
-  if ($PackPlaceholderAssets) { $packArgs += "-PackPlaceholderAssets" }
+$packArgs = @{ Configuration = "Release"; Output = "artifacts"; Version = $Version }
+if ($PublicGallery) {
+  # The gallery caps a package at roughly 250 MB, so the public line ships the
+  # asset packages without their asset files no matter what is prepared locally.
+  $packArgs["PackBundled"] = $true
+  $packArgs["ForcePlaceholderContent"] = $true
+}
+elseif ($AllPackages) {
+  if ($IncludeBundled) { $packArgs["PackBundled"] = $true }
+  if ($PackPlaceholderAssets) { $packArgs["PackPlaceholderAssets"] = $true }
 }
 else {
-  $packArgs += @("-SkipAssets", "-SkipMeta")
+  $packArgs["SkipAssets"] = $true
+  $packArgs["SkipMeta"] = $true
 }
 & .\pack.ps1 @packArgs
 

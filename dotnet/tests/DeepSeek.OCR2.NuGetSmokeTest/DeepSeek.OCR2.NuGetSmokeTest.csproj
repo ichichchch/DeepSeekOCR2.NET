@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="DeepSeek.OCR2" Version="$(SmokeTestPackageVersion)" />
+    <PackageReference Include="DeepSeek.OCR2.Bundled" Version="$(SmokeTestPackageVersion)" />
   </ItemGroup>
 
 </Project>

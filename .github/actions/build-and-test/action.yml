@@ -26,7 +26,7 @@ runs:
       shell: pwsh
       working-directory: dotnet
       run: |
-        $packScriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\pack.ps1", "-Configuration", "Release", "-Output", "artifacts", "-PackPlaceholderAssets")
+        $packScriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\pack.ps1", "-Configuration", "Release", "-Output", "artifacts", "-PackPlaceholderAssets", "-PackBundled")
         $version = "${{ inputs.version }}"
         if ($version -match '^v?(\d+\.\d+\.\d+.*)$') {
           $packScriptArgs += @("-Version", $Matches[1])
@@ -50,7 +50,7 @@ runs:
         $env:SmokeTestPackageVersion = $Matches[1]
         dotnet restore $proj --force --no-cache
         if ($LASTEXITCODE -ne 0) { throw "Smoke test restore failed" }
-        $ids = @("DeepSeek.OCR2", "DeepSeek.OCR2.Core", "DeepSeek.OCR2.Assets.Python.win-x64", "DeepSeek.OCR2.Assets.Wheels.win-x64", "DeepSeek.OCR2.Assets.Model")
+        $ids = @("DeepSeek.OCR2", "DeepSeek.OCR2.Core", "DeepSeek.OCR2.Assets.Python.win-x64", "DeepSeek.OCR2.Assets.Wheels.win-x64", "DeepSeek.OCR2.Assets.Model", "DeepSeek.OCR2.Bundled")
         foreach ($id in $ids) {
           $localPkg = Get-ChildItem "$source\$id.*.nupkg" | Select-Object -First 1
           if (-not $localPkg) { throw "Local package not found for $id" }

@@ -13,7 +13,7 @@
     <Title>DeepSeek OCR2 Model Snapshot</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
     <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled DeepSeek-OCR-2 model snapshot for DeepSeek.OCR2. Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek-OCR-2 model snapshot. This build ships the copy-through targets only, without model files; the local runner downloads the model snapshot at first run when none is present. A build packed with prepared assets ships the model content in this package instead.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for the DeepSeek-OCR-2 model snapshot. This build ships the copy-through targets only, without model files, because the prepared model snapshot exceeds the gallery's per-package size limit; the local runner downloads the model snapshot at first run when none is present. A build packed with prepared assets ships the model content in this package instead.</Description>
     <PackageTags>deepseek;ocr;model;offline;huggingface</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>

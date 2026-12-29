@@ -12,8 +12,8 @@
     <PackageId>DeepSeek.OCR2.Bundled</PackageId>
     <Title>DeepSeek OCR2 Bundled Assets</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Offline distribution bundle for DeepSeek.OCR2: ships the prepared asset set (embedded Python runtime, plus wheels/torch and model snapshot when included at pack time). Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for DeepSeek.OCR2 offline asset distribution. This build ships the copy-through targets only, without asset files; the local runner acquires the components it needs at first run. A build packed with prepared assets ships the asset content in this package instead.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Offline distribution bundle for DeepSeek.OCR2: ships the prepared asset set (embedded Python runtime, plus wheels/torch and model snapshot when included at pack time) as copy-to-output content files.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">Offline distribution package for DeepSeek.OCR2. This build ships no asset files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner acquires the components it needs at first run. A build packed with prepared assets ships the asset content in this package instead.</Description>
     <PackageTags>deepseek;ocr;python;torch;offline;model;bundled</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>

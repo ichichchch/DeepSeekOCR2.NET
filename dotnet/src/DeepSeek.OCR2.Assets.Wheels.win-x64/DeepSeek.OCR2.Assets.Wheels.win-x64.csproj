@@ -13,7 +13,7 @@
     <Title>DeepSeek OCR2 Offline Wheels (win-x64)</Title>
     <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
     <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">Bundled offline wheels/torch for DeepSeek.OCR2 (win-x64). Copy-to-output via buildTransitive.</Description>
-    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for DeepSeek.OCR2 (win-x64) offline wheels (torch and Python dependencies). This build ships the copy-through targets only, without wheel files; the local runner installs Python dependencies at first run when no offline wheels are present. A build packed with prepared assets ships the wheel content in this package instead.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">MSBuild integration package for DeepSeek.OCR2 (win-x64) offline wheels (torch and Python dependencies). This build ships the copy-through targets only, without wheel files, because the prepared asset set exceeds the gallery's per-package size limit; the local runner installs Python dependencies at first run when no offline wheels are present. A build packed with prepared assets ships the wheel content in this package instead.</Description>
     <PackageTags>deepseek;ocr;python;torch;wheels;offline;win-x64</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
