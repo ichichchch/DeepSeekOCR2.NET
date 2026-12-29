@@ -18,6 +18,8 @@ DeepSeek.OCR2 是一个高性能 OCR 识别库，基于 **DeepSeek-OCR-2** 模�
 dotnet add package DeepSeek.OCR2.Core
 ```
 
+也可以直接装 meta 包 `DeepSeek.OCR2`：在 nuget.org 上它是集成形态，装上后的实际效果与只装 Core 一致（区别只在于三个资产包会在首次运行时自动补齐）。
+
 ### 路线二：内网机器（可访问私有源）
 
 私有源上需发布全部 5 个包（打包与推送方法见文末「仓库维护者」章节）。先在解决方案根目录放一个 `NuGet.config`，只保留私有源：
@@ -75,18 +77,20 @@ dotnet add package DeepSeek.OCR2.Assets.Model
 
 ### 可用包说明
 
-nuget.org 只发布核心包，其余包用于私有源 / 本地离线分发：
+六个包 ID 在 nuget.org 与私有源上都有，**区别在于资产内容是否随包附带**：
 
-| 包 | 发布渠道 | 说明 |
-| --- | --- | --- |
-| `DeepSeek.OCR2.Core` | **nuget.org** | 核心客户端 + 自动环境配置（默认在线安装依赖） |
-| `DeepSeek.OCR2` | 私有源 | meta 包 = Core + 全部资产包（是否含资产内容取决于所安装的包，见下方说明） |
-| `DeepSeek.OCR2.Assets.Python.win-x64` | 私有源 | Windows 便携 Python 环境（可选） |
-| `DeepSeek.OCR2.Assets.Wheels.win-x64` | 私有源 | 离线依赖包（可选） |
-| `DeepSeek.OCR2.Assets.Model` | 私有源 | 模型快照（可选） |
-| `DeepSeek.OCR2.Bundled` | 私有源 / 本地 | 单包离线版本（全部资产打进一个包，体积约 5.2 GB，适合拷入隔离网络） |
+| 包 | nuget.org | 私有源 / 本地 | 说明 |
+| --- | --- | --- | --- |
+| `DeepSeek.OCR2.Core` | 完整内容 | 完整内容 | 核心客户端 + 自动环境配置（默认在线安装依赖） |
+| `DeepSeek.OCR2` | 集成形态 | 完整资产 | meta 包 = Core + 全部资产包 |
+| `DeepSeek.OCR2.Assets.Python.win-x64` | 集成形态 | 完整资产 | Windows 便携 Python 环境（可选） |
+| `DeepSeek.OCR2.Assets.Wheels.win-x64` | 集成形态 | 完整资产 | 离线依赖包（可选） |
+| `DeepSeek.OCR2.Assets.Model` | 集成形态 | 完整资产 | 模型快照（可选） |
+| `DeepSeek.OCR2.Bundled` | 集成形态 | 完整资产 | 单包离线版本（全部资产打进一个包，体积约 5.2 GB，适合拷入隔离网络） |
 
-> **为什么 nuget.org 只发 Core**：模型与 torch 依赖的体积远超 nuget.org 单包上限（250 MB），公开的资产包只能退化成「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容，很容易被误认为拿到了离线资源。现在 nuget.org 上只有描述与内容一致的 `DeepSeek.OCR2.Core`；缺少的组件在首次运行时自动获取（安装 Python 依赖、下载模型快照）。需要完整离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产后重新打包（此时包描述会标明包含离线内容），或推送到私有源。
+> **nuget.org 上的资产包是「集成形态」**：模型与 torch 依赖的体积远超 nuget.org 单包上限（约 250 MB），所以公开源的资产包只能退化成「集成占位」形态——只携带构建集成（copy-through targets），不含资产内容；每个包的描述都如实写明了这一点。缺少的组件在首次运行时自动获取（安装 Python 依赖、下载模型快照）。需要完整离线分发时，请在本地运行 `bundle\prepare-bundled-assets.ps1` 准备资产后重新打包（此时包描述会标明包含离线内容），或推送到私有源。
+>
+> **同名同版本、内容不同**：nuget.org 上的 `DeepSeek.OCR2` 与三个资产包 1.0.2 是集成形态，私有源上的同名同版本是含资产的完整包。内网机器请按路线二用 `<clear />` 只保留私有源，避免 NuGet 缓存命中另一份内容。
 
 ## 先决条件
 
@@ -287,7 +291,7 @@ HTTP 接口：
 
 > **已发布的 1.0.0 无法原地修正**：nuget.org 的版本内容与描述在发布后不可修改（api.nuget.org 的 PATCH 会被 CDN 边缘拒绝），永久删除也不再开放。因此 nuget.org 上 1.0.0 的三个空壳资产包已被 unlist 并附上说明性弃用信息，`DeepSeek.OCR2.Bundled` 1.0.0 附了同样说明；`DeepSeek.OCR2.Core` 与 `DeepSeek.OCR2` 的描述本就准确，未作改动。后续版本请依赖下述打包防线生成与内容一致的描述。
 >
-> **1.0.1 起的发布策略**：nuget.org 只发布 `DeepSeek.OCR2.Core`（含符号包）；meta 包与资产包改为私有源 / 本地离线分发场景。1.0.0 的 `DeepSeek.OCR2`（meta）已被 unlist，因为它会拉起三个空壳资产包；带明确版本的依赖不受影响（unlist 只影响搜索结果与不带版本的版本解析）。
+> **1.0.2 起的发布策略**：nuget.org 承载整条包线（Core + meta + 三个资产包 + Bundled），保证每个包 ID 在图库上都可见；其中资产包与 Bundled 以「集成形态」发布（不含资产内容，因单包体积远超图库约 250 MB 的上限），描述如实标注。含资产的完整包走私有源 / 本地离线分发。旧版本（0.x 与 1.0.0）已被 unlist：unlist 不影响按精确版本安装，只是不再出现在搜索与图库索引里。
 
 打包（输出到 `dotnet/artifacts/`；资产未准备时会拒绝打包空壳资产包）：
 
@@ -306,6 +310,13 @@ pwsh .\dotnet\pack.ps1 -Configuration Release -Output artifacts -PackPlaceholder
 ```powershell
 $env:NUGET_API_KEY = "<your-nuget-api-key>"
 pwsh .\dotnet\publish-nuget.ps1 -Version x.y.z
+```
+
+发布整条包线到 nuget.org（六个包 ID 全部推送，资产包强制以「集成形态」打包，描述如实标注不含内容）：
+
+```powershell
+$env:NUGET_API_KEY = "<your-nuget-api-key>"
+pwsh .\dotnet\publish-nuget.ps1 -Version x.y.z -PublicGallery
 ```
 
 如你在“系统环境变量/用户环境变量”里设置了 `NUGET_API_KEY`（或用 `setx`），需要重启当前终端/Visual Studio 才会生效。
@@ -334,7 +345,8 @@ pwsh .\dotnet\push.ps1 -PackageIds @("DeepSeek.OCR2.Core","DeepSeek.OCR2")
 GitHub Actions 自动发布：
 
 - 在仓库 Secrets 配置 `NUGET_API_KEY`
-- 推送 tag `v*` 会触发发布工作流，工作流只把 `DeepSeek.OCR2.Core` 推到 nuget.org
+- 推送 tag `v*` 会触发发布工作流，工作流把整条包线（Core + meta + 三个资产包 + Bundled）推到 nuget.org；资产包在 CI 中没有本地资产，因此自动以「集成形态」打包
+- 工作流也支持手动触发（workflow_dispatch），此时版本号取自 `dotnet/Directory.Build.props` 的 `DeepSeekOcr2Version`
 
 ```powershell
 git tag v1.0.1

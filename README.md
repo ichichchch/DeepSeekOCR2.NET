@@ -18,7 +18,7 @@ nuget.org 上的公开包是 `DeepSeek.OCR2.Core`（核心客户端；首次运�
 dotnet add package DeepSeek.OCR2.Core
 ```
 
-离线与内网机器的安装路线（私有源 meta 包、隔离网络双文件）详见 [dotnet/README.md](dotnet/README.md)。
+nuget.org 上同时还有 meta 包与三个资产包（`DeepSeek.OCR2`、`DeepSeek.OCR2.Assets.*`、`DeepSeek.OCR2.Bundled`），它们以「集成形态」发布——只含构建集成、不含资产文件，缺失的组件在首次运行时自动获取。含资产的完整包走私有源或本地离线分发；离线与内网机器的安装路线（私有源 meta 包、隔离网络双文件）详见 [dotnet/README.md](dotnet/README.md)。
 
 ### 2. 基本使用
 
