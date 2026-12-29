@@ -52,7 +52,7 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw "Smoke test restore failed" }
         $ids = @("DeepSeek.OCR2", "DeepSeek.OCR2.Core", "DeepSeek.OCR2.Assets.Python.win-x64", "DeepSeek.OCR2.Assets.Wheels.win-x64", "DeepSeek.OCR2.Assets.Model", "DeepSeek.OCR2.Bundled")
         foreach ($id in $ids) {
-          $localPkg = Get-ChildItem "$source\$id.*.nupkg" | Select-Object -First 1
+          $localPkg = Get-ChildItem "$source\*.nupkg" | Where-Object { $_.Name -match ('^' + [regex]::Escape($id) + '\.\d+\.\d+\.\d+.*\.nupkg$') } | Select-Object -First 1
           if (-not $localPkg) { throw "Local package not found for $id" }
           $ver = $localPkg.BaseName.Substring($id.Length + 1)
           $pkgIdLower = $id.ToLowerInvariant()
