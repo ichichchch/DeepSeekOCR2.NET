@@ -14,6 +14,8 @@ dotnet/**/bin/
 dotnet/**/obj/
 dotnet/nupkg/
 dotnet/artifacts/
+dotnet/artifacts-private/
+dotnet/private-feed/
 dotnet/.nuget_smoke/
 dotnet/tests/DeepSeek.OCR2.PortablePythonVenvSmoke/
 artifacts/
