@@ -220,9 +220,10 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
     // Progress lines render Serilog-style: "[HH:mm:ss LVL] message" with the
     // level tag colored (OK green bold for milestones, INF cyan for phase
     // changes, DBG dim gray for the heartbeat, WRN yellow when queued) and the
-    // message itself in the default console color. The "[deepseek-ocr2] " log
-    // prefix is stripped for display; non-progress output (pip, tqdm, model
-    // prints) passes through untagged to keep its own look.
+    // message itself in the default console color. Built-in English progress
+    // messages are localized to Chinese for display; the raw log lines (and
+    // OutputDataReceived) keep English so tooling can parse them. Non-progress
+    // output (pip, tqdm, model prints) passes through untagged.
     private static void EchoStdoutLine(string line)
     {
         const string LogPrefix = "[deepseek-ocr2] ";
@@ -236,7 +237,6 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             message = line.Substring(LogPrefix.Length);
             if (message.Contains("ocr running", StringComparison.Ordinal))
             {
-                message = "  " + message;
                 tag = "DBG";
                 levelAnsi = "90";
                 levelColor = ConsoleColor.DarkGray;
@@ -277,6 +277,11 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             return;
         }
 
+        var display = LocalizeProgressMessage(message);
+        if (tag == "DBG")
+            display = "  " + display;
+        EnsureUtf8Console();
+
         var stamp = DateTime.Now.ToString("HH:mm:ss");
         if (UseAnsiColor())
         {
@@ -284,7 +289,7 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             lock (ConsoleEchoGate)
             {
                 Console.Out.WriteLine(
-                    $"\x1b[90m[{stamp} \x1b[{levelAnsi}m{tag}\x1b[90m]\x1b[0m {message}");
+                    $"\x1b[90m[{stamp} \x1b[{levelAnsi}m{tag}\x1b[90m]\x1b[0m {display}");
             }
         }
         else
@@ -301,13 +306,70 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
                     Console.ForegroundColor = ConsoleColor.DarkGray;
                     Console.Out.Write("]");
                     Console.ForegroundColor = previous;
-                    Console.Out.WriteLine($" {message}");
+                    Console.Out.WriteLine($" {display}");
                 }
                 finally
                 {
                     Console.ForegroundColor = previous;
                 }
             }
+        }
+    }
+
+    private static string LocalizeProgressMessage(string message)
+    {
+        if (message == "ocr start")
+            return "开始识别";
+
+        if (message.StartsWith("ocr queued (", StringComparison.Ordinal))
+            return "排队等待（有识别正在进行）";
+
+        if (message.StartsWith("ocr running (", StringComparison.Ordinal) &&
+            message.EndsWith("s)", StringComparison.Ordinal))
+        {
+            var elapsed = message.Substring(
+                "ocr running (".Length, message.Length - "ocr running (".Length - 2);
+            return $"识别中（{TrimSeconds(elapsed)} 秒）";
+        }
+
+        if (message.StartsWith("ocr done in ", StringComparison.Ordinal))
+            return $"识别完成，用时 {TrimSeconds(message.Substring("ocr done in ".Length))} 秒";
+
+        if (message.StartsWith("model loaded in ", StringComparison.Ordinal))
+            return $"模型加载完成，用时 {TrimSeconds(message.Substring("model loaded in ".Length))} 秒";
+
+        if (message.StartsWith("loading model ", StringComparison.Ordinal))
+            return "正在加载模型 " + message.Substring("loading model ".Length);
+
+        if (message.StartsWith("DeepSeek OCR2 server listening on ", StringComparison.Ordinal))
+            return "服务器已启动，监听 " + message.Substring("DeepSeek OCR2 server listening on ".Length);
+
+        return message;
+    }
+
+    private static string TrimSeconds(string elapsed) =>
+        elapsed.EndsWith("s", StringComparison.Ordinal)
+            ? elapsed.Substring(0, elapsed.Length - 1)
+            : elapsed;
+
+    private static int _utf8ConsoleState; // 0 = unknown, 1 = done, 2 = failed
+
+    // The localized progress text needs a console encoding that can carry CJK
+    // characters; on legacy code pages (e.g. cp950 lacks simplified glyphs)
+    // Chinese would degrade to '?'. Called only on the attached-console path.
+    private static void EnsureUtf8Console()
+    {
+        if (_utf8ConsoleState != 0)
+            return;
+        try
+        {
+            if (Console.OutputEncoding is null || Console.OutputEncoding.CodePage != 65001)
+                Console.OutputEncoding = Encoding.UTF8;
+            _utf8ConsoleState = 1;
+        }
+        catch
+        {
+            _utf8ConsoleState = 2;
         }
     }
 

@@ -113,7 +113,7 @@ await using var session = await DeepSeekOcr2.CreateSessionAsync(options);
 
 CPU 部署提示：将 `DType` 设为 `"bfloat16"` 可把权重内存占用减半（识别结果可能略有差异）。加载权重时 Windows 报 os error 1455「页面文件太小」，表示可用内存（含页面文件）不足——请关闭大内存应用、扩大页面文件，或改用 `"bfloat16"`。环境变量 `DEEPSEEK_OCR2_CPU_THREADS` 可限制 CPU 推理线程数。
 
-控制台进度：Python 子进程输出默认回显到控制台，格式为 Serilog 风格的 `[HH:mm:ss LVL]`——时间戳与级别标签带色（`OK` 绿加粗、`INF` 青、`DBG` 暗灰心跳、`WRN` 黄排队），内容本身不着色。输出被重定向时自动静默；`EchoServerOutputToConsole = false` 可关闭；`OutputDataReceived` 回调收到原始行，不受回显影响。
+控制台进度：Python 子进程输出默认回显到控制台，格式为 Serilog 风格的 `[HH:mm:ss LVL]`——时间戳与级别标签带色（`OK` 绿加粗、`INF` 青、`DBG` 暗灰心跳、`WRN` 黄排队），内容本身不着色；内置进度消息以中文显示（首次回显时控制台自动切到 UTF-8）。输出被重定向时自动静默；`EchoServerOutputToConsole = false` 可关闭；`OutputDataReceived` 回调收到原始英文行，不受回显影响。
 
 默认配置模板随包复制到输出目录：`DeepSeek.OCR2/templates/deepseek-ocr2.defaults.json`。
 
