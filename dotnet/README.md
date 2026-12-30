@@ -167,19 +167,19 @@ var result = await session.Client.RecognizeAsync(
 
 ### 控制台进度显示
 
-Python 子进程的输出默认回显到当前控制台，并按阶段分色：里程碑绿色加粗（`model loaded in 25.3s`、`ocr done in 38.4s`）、阶段切换青色（`loading model ...`、`ocr start`）、心跳暗灰色并缩进（`ocr running (10s)`，每 5 秒）、排队黄色（`ocr queued (inference in progress)`）；pip / tqdm / 模型自身的输出原样透传不着色。识别期间控制台例如：
+Python 子进程的输出默认回显到当前控制台，格式为 Serilog 风格的 `[HH:mm:ss LVL]`：时间戳与级别标签带色、内容本身不着色。级别：`OK` 绿色加粗（里程碑，如 `model loaded in 25.3s`、`ocr done in 38.4s`）、`INF` 青色（阶段切换）、`DBG` 暗灰（识别心跳，每 5 秒，内容缩进）、`WRN` 黄色（排队等待）；pip / tqdm / 模型自身的输出原样透传、不加标签。识别期间控制台例如：
 
 ```text
-DeepSeek OCR2 server listening on 127.0.0.1:51379          ← 青
-loading model 'deepseek-ai/DeepSeek-OCR-2' (device=cpu)    ← 青
-model loaded in 25.3s                                      ← 绿加粗
-ocr start                                                  ← 青
-  ocr running (5s)                                         ← 暗灰，每 5 秒
-  ocr running (10s)
-ocr done in 38.4s                                          ← 绿加粗
+[14:23:51 INF] DeepSeek OCR2 server listening on 127.0.0.1:51379
+[14:23:52 INF] loading model 'deepseek-ai/DeepSeek-OCR-2' (device=cpu, dtype=float32)
+[14:24:18 OK ] model loaded in 25.3s
+[14:24:18 INF] ocr start
+[14:24:23 DBG]   ocr running (5s)
+[14:24:28 DBG]   ocr running (10s)
+[14:24:56 OK ] ocr done in 38.4s
 ```
 
-颜色优先走 ANSI（自动开启 Windows 控制台的 VT 处理），不支持时退回 `Console.ForegroundColor`。控制台输出被重定向（管道、CI 日志）时自动静默；需要完全关闭时：
+颜色优先走 ANSI（自动开启 Windows 控制台的 VT 处理），不支持时退回 `Console.ForegroundColor` 分段着色。控制台输出被重定向（管道、CI 日志）时自动静默；需要完全关闭时：
 
 ```csharp
 var options = new DeepSeekOcr2LocalServerOptions

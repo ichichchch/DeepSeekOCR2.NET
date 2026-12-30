@@ -217,48 +217,56 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         }
     }
 
-    // Progress lines are rendered without the "[deepseek-ocr2] " log prefix
-    // and colored by phase: milestones green (bold), heartbeat dim gray and
-    // indented, queued yellow, phase changes cyan. Non-progress output (pip,
-    // tqdm, model prints) passes through uncolored to keep its own look.
+    // Progress lines render Serilog-style: "[HH:mm:ss LVL] message" with the
+    // level tag colored (OK green bold for milestones, INF cyan for phase
+    // changes, DBG dim gray for the heartbeat, WRN yellow when queued) and the
+    // message itself in the default console color. The "[deepseek-ocr2] " log
+    // prefix is stripped for display; non-progress output (pip, tqdm, model
+    // prints) passes through untagged to keep its own look.
     private static void EchoStdoutLine(string line)
     {
         const string LogPrefix = "[deepseek-ocr2] ";
-        string display;
-        string ansi;
-        ConsoleColor fallback;
+        string message;
+        string tag;
+        string levelAnsi;
+        ConsoleColor levelColor;
 
         if (line.StartsWith(LogPrefix, StringComparison.Ordinal))
         {
-            display = line.Substring(LogPrefix.Length);
-            if (display.Contains("ocr running", StringComparison.Ordinal))
+            message = line.Substring(LogPrefix.Length);
+            if (message.Contains("ocr running", StringComparison.Ordinal))
             {
-                display = "  " + display;
-                ansi = "\x1b[90m";
-                fallback = ConsoleColor.DarkGray;
+                message = "  " + message;
+                tag = "DBG";
+                levelAnsi = "90";
+                levelColor = ConsoleColor.DarkGray;
             }
-            else if (display.Contains("queued", StringComparison.Ordinal))
+            else if (message.Contains("queued", StringComparison.Ordinal))
             {
-                ansi = "\x1b[33m";
-                fallback = ConsoleColor.Yellow;
+                tag = "WRN";
+                levelAnsi = "33";
+                levelColor = ConsoleColor.Yellow;
             }
-            else if (display.Contains("done in", StringComparison.Ordinal) ||
-                     display.Contains("loaded in", StringComparison.Ordinal))
+            else if (message.Contains("done in", StringComparison.Ordinal) ||
+                     message.Contains("loaded in", StringComparison.Ordinal))
             {
-                ansi = "\x1b[1;32m";
-                fallback = ConsoleColor.Green;
+                tag = "OK ";
+                levelAnsi = "1;32";
+                levelColor = ConsoleColor.Green;
             }
             else
             {
-                ansi = "\x1b[36m";
-                fallback = ConsoleColor.Cyan;
+                tag = "INF";
+                levelAnsi = "36";
+                levelColor = ConsoleColor.Cyan;
             }
         }
         else if (line.Contains("server listening", StringComparison.Ordinal))
         {
-            display = line;
-            ansi = "\x1b[36m";
-            fallback = ConsoleColor.Cyan;
+            message = line;
+            tag = "INF";
+            levelAnsi = "36";
+            levelColor = ConsoleColor.Cyan;
         }
         else
         {
@@ -269,11 +277,14 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             return;
         }
 
+        var stamp = DateTime.Now.ToString("HH:mm:ss");
         if (UseAnsiColor())
         {
+            // gray "[HH:mm:ss " + colored tag + gray "]" + reset + plain message
             lock (ConsoleEchoGate)
             {
-                Console.Out.WriteLine(ansi + display + "\x1b[0m");
+                Console.Out.WriteLine(
+                    $"\x1b[90m[{stamp} \x1b[{levelAnsi}m{tag}\x1b[90m]\x1b[0m {message}");
             }
         }
         else
@@ -281,10 +292,16 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             lock (ConsoleEchoGate)
             {
                 var previous = Console.ForegroundColor;
-                Console.ForegroundColor = fallback;
                 try
                 {
-                    Console.Out.WriteLine(display);
+                    Console.ForegroundColor = ConsoleColor.DarkGray;
+                    Console.Out.Write($"[{stamp} ");
+                    Console.ForegroundColor = levelColor;
+                    Console.Out.Write(tag);
+                    Console.ForegroundColor = ConsoleColor.DarkGray;
+                    Console.Out.Write("]");
+                    Console.ForegroundColor = previous;
+                    Console.Out.WriteLine($" {message}");
                 }
                 finally
                 {
