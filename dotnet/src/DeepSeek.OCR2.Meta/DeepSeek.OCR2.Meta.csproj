@@ -27,6 +27,7 @@ Referencing DeepSeek.OCR2.Core instead gives the same library without the asset 
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;offline;full;meta;metapackage</PackageTags>
     <PackageReleaseNotes>
+- 1.0.6: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.5: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.4: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.3: package-specific title, description, tags and README; the description now spells out what the meta package resolves to on each distribution channel

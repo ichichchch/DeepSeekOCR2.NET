@@ -49,6 +49,11 @@ public sealed record DeepSeekOcr2LocalServerOptions
 
     public string Device { get; init; } = "cpu";
 
+    /// <summary>
+    /// Weight dtype used to load the model: "float32" (default), "bfloat16",
+    /// or "float16" (GPU only; on CPU it falls back to float32).
+    /// On CPU, "bfloat16" halves the memory footprint but may change accuracy.
+    /// </summary>
     public string DType { get; init; } = "float32";
 
     public string AttnImpl { get; init; } = "sdpa";

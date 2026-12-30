@@ -93,6 +93,7 @@ Asset content: not included in this package.</Description>
     <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
     <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
     <PackageReleaseNotes>
+- 1.0.6: model loading now uses low_cpu_mem_usage, roughly halving the peak memory needed to load the weights (adds the accelerate dependency); DType "bfloat16" is now honored on CPU to halve the footprint; Windows os error 1455 during loading now reports the cause and remedies; DEEPSEEK_OCR2_CPU_THREADS caps CPU inference threads
 - 1.0.5: Python auto-detection now accepts only 3.10-3.13 (the pinned torch 2.6.0 / tokenizers 0.20.3 dependencies publish no wheels for Python 3.14+, which made bootstrap fail with "No matching distribution found for torch==2.6.0"); a venv left behind by a different interpreter version is now rebuilt automatically; Windows machines without a supported interpreter fall back to the downloaded portable runtime
 - 1.0.4: the description now shows how to install and use the package; the package README explains the three usage routes
 - 1.0.3: package-specific title, description, tags and README; every package description now states whether it ships asset files

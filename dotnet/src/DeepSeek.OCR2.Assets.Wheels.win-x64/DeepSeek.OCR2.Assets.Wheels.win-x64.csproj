@@ -30,6 +30,7 @@ Windows x64 only.
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;torch;wheels;offline;win-x64;pypi</PackageTags>
     <PackageReleaseNotes>
+- 1.0.6: the prepared wheel set now includes accelerate and psutil, required by the low-memory model loading introduced in this release
 - 1.0.5: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.4: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.3: package-specific title, description, tags and README; the description now states whether the wheel files are part of the package

@@ -158,6 +158,45 @@ def _is_attn_impl_error(ex: Exception) -> bool:
     return any(k in msg for k in ("attn", "attention", "flash"))
 
 
+def _resolve_torch_dtype(torch, device: str, dtype: str | None):
+    # CPU keeps float32 unless the caller explicitly opts into bfloat16;
+    # float16 stays GPU-only because CPU kernels for it are slow and incomplete.
+    d = (dtype or "").strip().lower()
+    if d == "bfloat16":
+        return torch.bfloat16
+    if d == "float16" and device == "cuda":
+        return torch.float16
+    return torch.float32
+
+
+def _limit_cpu_threads(torch):
+    raw = os.getenv("DEEPSEEK_OCR2_CPU_THREADS", "").strip()
+    if not raw:
+        return
+    try:
+        n = int(raw)
+    except ValueError:
+        return
+    if n > 0:
+        torch.set_num_threads(n)
+
+
+def _wrap_memory_limit_error(ex: BaseException) -> BaseException:
+    # Windows os error 1455 = commit limit (RAM + page file) exhausted while
+    # loading the weights; the bare OSError gives no usable cause.
+    if getattr(ex, "winerror", None) == 1455 or "1455" in str(ex):
+        wrapped = RuntimeError(
+            "not enough memory to load the model (Windows os error 1455: "
+            "the paging file is too small for this operation). "
+            "Close memory-heavy applications or enlarge the Windows page file; "
+            "on CPU, 'bfloat16' weights halve the memory footprint. "
+            f"Original error: {ex}"
+        )
+        wrapped.__cause__ = ex
+        return wrapped
+    return ex
+
+
 def _load_model(model_name: str, device: str, dtype: str, attn_impl: str | None):
     global _TOKENIZER, _MODEL
     if _TOKENIZER is not None and _MODEL is not None:
@@ -214,21 +253,18 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
         device = "cpu"
     if device != "cuda":
         os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
-        _patch_torch_device_redirection(torch, "cpu", force_dtype=torch.float32)
+        _limit_cpu_threads(torch)
+    torch_dtype = _resolve_torch_dtype(torch, device, dtype)
+    if device != "cuda":
+        _patch_torch_device_redirection(torch, "cpu", force_dtype=torch_dtype)
 
     tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
-
-    torch_dtype = torch.float32
-    if device == "cuda":
-        if dtype == "bfloat16":
-            torch_dtype = torch.bfloat16
-        elif dtype == "float16":
-            torch_dtype = torch.float16
 
     model_kwargs = {
         "trust_remote_code": True,
         "use_safetensors": True,
         "torch_dtype": torch_dtype,
+        "low_cpu_mem_usage": True,
     }
     if attn_impl:
         model_kwargs["_attn_implementation"] = attn_impl
@@ -237,23 +273,18 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
         model = AutoModel.from_pretrained(model_name, **model_kwargs)
     except Exception as ex:
         if not attn_impl or not _is_attn_impl_error(ex):
-            raise
+            raise _wrap_memory_limit_error(ex)
         model_kwargs.pop("_attn_implementation", None)
-        model = AutoModel.from_pretrained(model_name, **model_kwargs)
+        try:
+            model = AutoModel.from_pretrained(model_name, **model_kwargs)
+        except Exception as ex2:
+            raise _wrap_memory_limit_error(ex2)
 
     model = model.eval()
 
     if device == "cuda":
         model = model.cuda()
-        if dtype == "bfloat16":
-            model = model.to(torch.bfloat16)
-        elif dtype == "float16":
-            model = model.to(torch.float16)
-        else:
-            model = model.to(torch.float32)
-    else:
-        model = model.cpu()
-        model = model.to(torch.float32)
+    model = model.to(torch_dtype)
 
     _TOKENIZER = tokenizer
     _MODEL = model

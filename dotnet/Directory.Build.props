@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <DeepSeekOcr2Version>1.0.5</DeepSeekOcr2Version>
+    <DeepSeekOcr2Version>1.0.6</DeepSeekOcr2Version>
     <Version>$(DeepSeekOcr2Version)</Version>
     <SmokeTestPackageVersion Condition="'$(SmokeTestPackageVersion)' == ''">$(DeepSeekOcr2Version)</SmokeTestPackageVersion>
   </PropertyGroup>

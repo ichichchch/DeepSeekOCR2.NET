@@ -31,6 +31,7 @@ Windows x64 only. On Linux and macOS, install Python 3.10-3.13 yourself (the pin
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;runtime;embeddable;offline;win-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.0.6: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.5: the description and README now ask for Python 3.10-3.13 on Linux/macOS, matching the interpreter range the runner accepts (the pinned torch stack has no wheels for 3.14+)
 - 1.0.4: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.3: package-specific title, description, tags and README; the description now states whether the runtime files are part of the package

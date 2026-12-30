@@ -268,8 +268,8 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
                 return false;
 
             var probeImports = options.TorchInstallPreset != DeepSeekOcr2TorchInstallPreset.None
-                ? "import torch, transformers"
-                : "import transformers";
+                ? "import torch, transformers, accelerate"
+                : "import transformers, accelerate";
             var probe = await ProcessUtil.RunPythonAsync(
                 pythonExe,
                 pythonWorkingDir,

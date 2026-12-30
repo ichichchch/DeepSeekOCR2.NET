@@ -75,12 +75,14 @@ foreach (var file in files)
 var options = new DeepSeekOcr2LocalServerOptions
 {
     Device = "cuda",         // 使用 GPU（默认 "cpu"，CUDA 需安装对应依赖）
-    DType = "float16",       // GPU 下可降低显存占用
+    DType = "float16",       // GPU 下可降低显存占用；CPU 默认 float32
     WarmupOnStart = true,    // 会话创建时先预热模型，后续首次识别不卡顿
 };
 
 await using var session = await DeepSeekOcr2.CreateSessionAsync(options);
 ```
+
+CPU 部署提示：将 `DType` 设为 `"bfloat16"` 可把权重内存占用减半（识别结果可能略有差异）。加载权重时 Windows 报 os error 1455「页面文件太小」，表示可用内存（含页面文件）不足——请关闭大内存应用、扩大页面文件，或改用 `"bfloat16"`。环境变量 `DEEPSEEK_OCR2_CPU_THREADS` 可限制 CPU 推理线程数。
 
 ## 常见问题
 
