@@ -270,6 +270,8 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
         }
         else
         {
+            if (IsUpstreamDebugNoise(line))
+                return;
             lock (ConsoleEchoGate)
             {
                 Console.Out.WriteLine(line);
@@ -314,6 +316,21 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
                 }
             }
         }
+    }
+
+    // The model snapshot's remote code contains leftover upstream debug
+    // print()s that fire on every inference: "=====", "BASE: <shape>",
+    // "PATCHES: <shape>", "NO PATCHES". They still reach OutputDataReceived;
+    // the console echo hides them to keep the progress display scannable.
+    private static bool IsUpstreamDebugNoise(string line)
+    {
+        var text = line.Trim();
+        if (text.Length == 0)
+            return false;
+        return text.StartsWith("====", StringComparison.Ordinal)
+            || text.StartsWith("BASE:", StringComparison.Ordinal)
+            || text.StartsWith("PATCHES:", StringComparison.Ordinal)
+            || text.StartsWith("NO PATCHES", StringComparison.Ordinal);
     }
 
     private static string LocalizeProgressMessage(string message)

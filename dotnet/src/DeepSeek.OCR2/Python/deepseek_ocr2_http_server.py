@@ -9,7 +9,13 @@ import tempfile
 import threading
 import time
 import traceback
+import warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# The pinned upstream model triggers benign Python warnings on every run
+# (torch autocast device_type on CPU, generation-config temperature hints).
+# They only pollute the console echo; real failures raise exceptions instead.
+warnings.filterwarnings("ignore")
 
 
 _TOKENIZER = None
@@ -253,7 +259,13 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
         return tokenizer, model
 
     from transformers import AutoModel, AutoTokenizer
+    from transformers.utils import logging as _hf_logging
     import torch
+    # The pinned model pairs the deepseek_vl_v2 config with the DeepseekOCR2
+    # model class, so transformers logs a benign "You are using a model of
+    # type ..." warning on every load. Warning-level library noise would only
+    # pollute the console echo; errors still surface.
+    _hf_logging.set_verbosity_error()
     device = _canonical_device(device)
     if device == "cuda" and not torch.cuda.is_available():
         device = "cpu"
