@@ -140,8 +140,13 @@ if ($needPip) {
 if (-not $SkipTorch) {
   Write-Host "Downloading wheels into: $wheelsDir"
   $indexUrl = if ($TorchPreset -eq "cu118") { "https://download.pytorch.org/whl/cu118" } else { "https://download.pytorch.org/whl/cpu" }
-  & $pythonExe -m pip download torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --dest $wheelsDir --index-url $indexUrl
-  & $pythonExe -m pip download -r (Join-Path $repoRoot "src\\DeepSeek.OCR2\\Python\\requirements_runtime.txt") --dest $wheelsDir
+  # Single pinned resolution: requirements_runtime's "torch>=1.10" edge must not
+  # drift to a newer PyPI release, which co-downloads a second torch wheel.
+  # pip running under 3.10 skips torch's setuptools marker (python >= 3.12), so
+  # keep a setuptools wheel in the dir for offline installs into user-forced
+  # 3.12+ venvs -- Python 3.12+ ensurepip no longer bundles setuptools.
+  & $pythonExe -m pip download torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 -r (Join-Path $repoRoot "src\\DeepSeek.OCR2\\Python\\requirements_runtime.txt") --dest $wheelsDir --index-url $indexUrl --extra-index-url https://pypi.org/simple
+  if ($LASTEXITCODE -ne 0) { throw "pip download for win wheels failed (exit $LASTEXITCODE)" }
 }
 
 if (-not $SkipModel) {

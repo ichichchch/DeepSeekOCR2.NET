@@ -10,6 +10,9 @@
   <ItemGroup>
     <PackageReference Include="DeepSeek.OCR2" Version="$(SmokeTestPackageVersion)" />
     <PackageReference Include="DeepSeek.OCR2.Bundled" Version="$(SmokeTestPackageVersion)" />
+    <PackageReference Include="DeepSeek.OCR2.Assets.Python.linux-x64" Version="$(SmokeTestPackageVersion)" />
+    <PackageReference Include="DeepSeek.OCR2.Assets.Wheels.linux-x64" Version="$(SmokeTestPackageVersion)" />
+    <PackageReference Include="DeepSeek.OCR2.Bundled.linux-x64" Version="$(SmokeTestPackageVersion)" />
   </ItemGroup>
 
 </Project>
