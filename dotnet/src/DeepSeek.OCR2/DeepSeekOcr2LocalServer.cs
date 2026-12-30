@@ -31,6 +31,9 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
     {
         options ??= new DeepSeekOcr2LocalServerOptions();
 
+        if (options.EchoServerOutputToConsole)
+            options = options with { OutputDataReceived = WrapWithConsoleEcho(options.OutputDataReceived) };
+
         var host = string.IsNullOrWhiteSpace(options.Host) ? "127.0.0.1" : options.Host.Trim();
         var modelName = options.ModelName;
         if (string.Equals(modelName, "deepseek-ai/DeepSeek-OCR-2", StringComparison.Ordinal))
@@ -182,6 +185,34 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
                 process.Dispose();
                 throw;
             }
+        }
+    }
+
+    private static PythonOutputReceivedHandler WrapWithConsoleEcho(PythonOutputReceivedHandler? callback)
+    {
+        return (line, isError) =>
+        {
+            EchoLineToConsole(line, isError);
+            callback?.Invoke(line, isError);
+        };
+    }
+
+    private static void EchoLineToConsole(string line, bool isError)
+    {
+        try
+        {
+            if (isError)
+            {
+                if (!Console.IsErrorRedirected)
+                    Console.Error.WriteLine(line);
+            }
+            else if (!Console.IsOutputRedirected)
+            {
+                Console.Out.WriteLine(line);
+            }
+        }
+        catch
+        {
         }
     }
 

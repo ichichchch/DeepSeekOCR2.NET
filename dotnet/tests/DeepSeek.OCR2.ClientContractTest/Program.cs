@@ -227,6 +227,11 @@ sealed class Program
             if (staleCheck.OutputFiles.Count != 0)
                 throw new InvalidOperationException("Stale result.mmd reported for save_results=false request.");
 
+            if (!receivedLines.Any(l => l.Contains("[deepseek-ocr2] ocr start", StringComparison.Ordinal)))
+                throw new InvalidOperationException("Expected '[deepseek-ocr2] ocr start' progress lines from the server.");
+            if (!receivedLines.Any(l => l.Contains("[deepseek-ocr2] ocr done", StringComparison.Ordinal)))
+                throw new InvalidOperationException("Expected '[deepseek-ocr2] ocr done' progress lines from the server.");
+
             Console.WriteLine($"PASS fake server integration (6 concurrent infer serialized in {sw.ElapsedMilliseconds}ms)");
         }
         finally

@@ -165,6 +165,19 @@ var result = await session.Client.RecognizeAsync(
 - `BootstrapDownloadTimeout`：首次启动时下载组件的超时时间
 - `StartupTimeout`：等待服务启动的超时时间
 
+### 控制台进度显示
+
+Python 子进程的输出默认回显到当前控制台：依赖安装、模型加载会打印进度行（如 `[deepseek-ocr2] loading model ...`、`model loaded in 25.3s`），识别期间每 5 秒打印心跳（`ocr start`、`ocr running (10s)`、`ocr done in 38.4s`），排队中的请求也会提示。控制台输出被重定向（管道、CI 日志）时自动静默；需要完全关闭时：
+
+```csharp
+var options = new DeepSeekOcr2LocalServerOptions
+{
+    EchoServerOutputToConsole = false,   // 关闭控制台回显
+};
+```
+
+自定义处理仍走 `OutputDataReceived` 回调逐行接收 stdout/stderr，回显不影响回调。
+
 ### 性能优化
 
 **GPU 加速**（需要 CUDA 环境）：

@@ -113,6 +113,8 @@ await using var session = await DeepSeekOcr2.CreateSessionAsync(options);
 
 CPU 部署提示：将 `DType` 设为 `"bfloat16"` 可把权重内存占用减半（识别结果可能略有差异）。加载权重时 Windows 报 os error 1455「页面文件太小」，表示可用内存（含页面文件）不足——请关闭大内存应用、扩大页面文件，或改用 `"bfloat16"`。环境变量 `DEEPSEEK_OCR2_CPU_THREADS` 可限制 CPU 推理线程数。
 
+控制台进度：Python 子进程输出默认回显到控制台——模型加载打印耗时，识别期间每 5 秒打印心跳（`ocr start` / `ocr running (10s)` / `ocr done`）。输出被重定向时自动静默；`EchoServerOutputToConsole = false` 可关闭；`OutputDataReceived` 回调不受影响。
+
 默认配置模板随包复制到输出目录：`DeepSeek.OCR2/templates/deepseek-ocr2.defaults.json`。
 
 ## 主要类型

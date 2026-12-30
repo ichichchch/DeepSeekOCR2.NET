@@ -79,4 +79,13 @@ public sealed record DeepSeekOcr2LocalServerOptions
     /// This includes tqdm progress bars, model loading messages, and inference logs.
     /// </summary>
     public PythonOutputReceivedHandler? OutputDataReceived { get; init; }
+
+    /// <summary>
+    /// Echo Python process output (bootstrap, model loading, inference progress)
+    /// to the attached console so long operations show progress instead of a
+    /// silent window. Automatically silenced while console output is redirected
+    /// (pipes, CI logs). Default is true; OutputDataReceived keeps receiving
+    /// every line regardless of this setting.
+    /// </summary>
+    public bool EchoServerOutputToConsole { get; init; } = true;
 }

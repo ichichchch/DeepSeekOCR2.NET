@@ -18,6 +18,10 @@ _MODEL_LOCK = threading.Lock()
 _INFER_LOCK = threading.Lock()
 
 
+def _progress(message: str):
+    print(f"[deepseek-ocr2] {message}", flush=True)
+
+
 def _canonical_device(device: str | None) -> str:
     if not device:
         return "cpu"
@@ -260,6 +264,11 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
     if device != "cuda":
         _patch_torch_device_redirection(torch, "cpu", force_dtype=torch_dtype)
 
+    load_started = time.time()
+    _progress(
+        f"loading model '{model_name}' (device={device}, dtype={str(torch_dtype).replace('torch.', '')})"
+    )
+
     tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
 
     model_kwargs = {
@@ -290,7 +299,15 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
 
     _TOKENIZER = tokenizer
     _MODEL = model
+    _progress(f"model loaded in {time.time() - load_started:.1f}s")
     return tokenizer, model
+
+
+def _infer_heartbeat(stop: threading.Event, started_at: float, interval: float = 5.0):
+    # CPU inference can run for minutes with no other output; a periodic
+    # line keeps console windows visibly alive.
+    while not stop.wait(interval):
+        _progress(f"ocr running ({int(time.time() - started_at)}s)")
 
 
 def _read_json_body(handler: BaseHTTPRequestHandler):
@@ -456,24 +473,37 @@ class _Handler(BaseHTTPRequestHandler):
                 self.server.attn_impl,
             )
 
+            if _INFER_LOCK.locked():
+                _progress("ocr queued (inference in progress)")
             with _INFER_LOCK:
                 t0 = time.time()
-                # eval_mode makes upstream infer() return the recognized text;
-                # its branch returns early, so with save_results the files would
-                # not be written. Saving results therefore runs the non-eval
-                # branch and the text is read back from result.mmd below.
-                res = model.infer(
-                    tokenizer,
-                    prompt=prompt,
-                    image_file=image_path,
-                    output_path=output_dir,
-                    base_size=base_size,
-                    image_size=image_size,
-                    crop_mode=crop_mode,
-                    save_results=save_results,
-                    eval_mode=not save_results,
+                _progress("ocr start")
+                heartbeat_stop = threading.Event()
+                heartbeat = threading.Thread(
+                    target=_infer_heartbeat, args=(heartbeat_stop, t0), daemon=True
                 )
+                heartbeat.start()
+                try:
+                    # eval_mode makes upstream infer() return the recognized text;
+                    # its branch returns early, so with save_results the files would
+                    # not be written. Saving results therefore runs the non-eval
+                    # branch and the text is read back from result.mmd below.
+                    res = model.infer(
+                        tokenizer,
+                        prompt=prompt,
+                        image_file=image_path,
+                        output_path=output_dir,
+                        base_size=base_size,
+                        image_size=image_size,
+                        crop_mode=crop_mode,
+                        save_results=save_results,
+                        eval_mode=not save_results,
+                    )
+                finally:
+                    heartbeat_stop.set()
+                    heartbeat.join(timeout=2)
                 elapsed_ms = int((time.time() - t0) * 1000)
+                _progress(f"ocr done in {elapsed_ms / 1000:.1f}s")
 
             text = None
             if isinstance(res, str):
