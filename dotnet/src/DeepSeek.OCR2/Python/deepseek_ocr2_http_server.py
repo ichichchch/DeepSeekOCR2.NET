@@ -228,17 +228,19 @@ def _load_model_locked(model_name: str, device: str, dtype: str, attn_impl: str 
             def to(self, *args, **kwargs):
                 return self
 
-            def infer(self, tokenizer, prompt="", image_file="", output_path="", base_size=1024, image_size=768, crop_mode=True, save_results=False, **kwargs):
+            def infer(self, tokenizer, prompt="", image_file="", output_path="", base_size=1024, image_size=768, crop_mode=True, save_results=False, eval_mode=False, **kwargs):
                 if not os.path.isfile(image_file):
                     raise FileNotFoundError(image_file)
                 delay_ms = int(os.getenv("DEEPSEEK_OCR2_FAKE_DELAY_MS", "0") or "0")
                 if delay_ms > 0:
                     time.sleep(delay_ms / 1000.0)
+                if eval_mode:
+                    return prompt
                 if save_results and output_path:
                     os.makedirs(output_path, exist_ok=True)
                     with open(os.path.join(output_path, "result.mmd"), "w", encoding="utf-8") as f:
                         f.write(prompt)
-                return {"text": prompt or "<image>\nFree OCR."}
+                return None
 
         tokenizer = _FakeTokenizer()
         model = _FakeModel()
@@ -441,6 +443,12 @@ class _Handler(BaseHTTPRequestHandler):
                 tmp.write(image_bytes)
                 image_path = tmp.name
 
+            # Upstream infer() only produces output (text or saved files) when
+            # the '<image>' tag is part of the prompt; without it the call
+            # returns None and nothing is written.
+            if "<image>" not in prompt:
+                prompt = "<image>\n" + prompt
+
             tokenizer, model = _load_model(
                 self.server.model_name,
                 self.server.device,
@@ -450,6 +458,10 @@ class _Handler(BaseHTTPRequestHandler):
 
             with _INFER_LOCK:
                 t0 = time.time()
+                # eval_mode makes upstream infer() return the recognized text;
+                # its branch returns early, so with save_results the files would
+                # not be written. Saving results therefore runs the non-eval
+                # branch and the text is read back from result.mmd below.
                 res = model.infer(
                     tokenizer,
                     prompt=prompt,
@@ -459,14 +471,22 @@ class _Handler(BaseHTTPRequestHandler):
                     image_size=image_size,
                     crop_mode=crop_mode,
                     save_results=save_results,
+                    eval_mode=not save_results,
                 )
                 elapsed_ms = int((time.time() - t0) * 1000)
 
             text = None
-            if isinstance(res, dict):
+            if isinstance(res, str):
+                text = res
+            elif isinstance(res, dict):
                 text = res.get("text") or res.get("result") or res.get("markdown")
+            if text is None and save_results:
+                mmd_path = os.path.join(output_dir, "result.mmd")
+                if os.path.isfile(mmd_path):
+                    with open(mmd_path, encoding="utf-8") as f:
+                        text = f.read().strip()
             if text is None:
-                text = str(res)
+                text = ""
 
             files = []
             if save_results:

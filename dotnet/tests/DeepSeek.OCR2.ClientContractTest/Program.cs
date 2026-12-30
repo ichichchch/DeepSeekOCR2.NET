@@ -178,8 +178,8 @@ sealed class Program
 
             for (var i = 0; i < results.Length; i++)
             {
-                if (results[i].Text != $"request-{i}")
-                    throw new InvalidOperationException($"Response cross-talk or wrong text: expected request-{i}, got '{results[i].Text}'.");
+                if (results[i].Text != $"<image>\nrequest-{i}")
+                    throw new InvalidOperationException($"Response cross-talk or wrong text: expected '<image>\\nrequest-{i}', got '{results[i].Text}'.");
                 if (results[i].OutputDirectory is not null || results[i].OutputFiles.Count != 0)
                     throw new InvalidOperationException("Temporary output directory was not cleaned up for non-persisted request.");
             }
@@ -204,6 +204,8 @@ sealed class Program
             });
             if (string.IsNullOrEmpty(persisted.OutputDirectory) || !persisted.OutputFiles.Contains("result.mmd"))
                 throw new InvalidOperationException("Expected saved result.mmd when SaveResults=true.");
+            if (persisted.Text != "<image>\npersist-me")
+                throw new InvalidOperationException($"Expected text read back from saved result.mmd, got '{persisted.Text}'.");
             if (!File.Exists(Path.Combine(persisted.OutputDirectory!, "result.mmd")))
                 throw new InvalidOperationException("Saved result.mmd missing on disk.");
             Directory.Delete(persisted.OutputDirectory!, recursive: true);

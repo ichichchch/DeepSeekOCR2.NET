@@ -28,6 +28,7 @@ Referencing this package is equivalent to referencing the meta package: the same
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;torch;offline;model;air-gapped;win-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.0.7: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.6: version alignment with the rest of the package line; the bundled wheel set now includes accelerate and psutil, required by the low-memory model loading introduced in this release
 - 1.0.5: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.4: version alignment with the rest of the package line; the description and README are unchanged

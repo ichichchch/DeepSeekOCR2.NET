@@ -198,7 +198,8 @@ var options = new DeepSeekOcr2LocalServerOptions
 - `SaveResults` 默认为 `false`：
   - 若未指定 `OutputDirectory`，识别完成后会自动删除服务端临时输出目录，响应中 `OutputDirectory` 为 `null`、`OutputFiles` 为空。
   - 若手动指定了 `OutputDirectory`，目录会保留，但 `SaveResults=false` 时 `OutputFiles` 仍为空（只保证 `Text` 返回最新识别结果）。
-- 设置 `SaveResults = true` 时，才会在 `OutputDirectory` 中保留并返回 `result.mmd`、`result_ori.mmd`、`result_with_boxes.jpg` 等实际生成的文件列表。
+- 设置 `SaveResults = true` 时，才会在 `OutputDirectory` 中保留并返回 `result.mmd`、`result_ori.mmd`、`result_with_boxes.jpg` 等实际生成的文件列表，此时 `Text` 为写入 `result.mmd` 的识别文字。
+- `Prompt` 需包含 `<image>` 标签（默认 `"<image>\nFree OCR."`）：底层模型只在该标签存在时才输出识别文字；自定义 `Prompt` 缺少标签时服务器会自动在开头补上 `"<image>\n"`。
 - 本地服务通过内部锁串行执行模型推理（并发调用会排队执行，不会并发抢占显存），但 HTTP 服务本身并发接收请求，不会阻塞 `/health` 与 `/warmup`。
 
 ### 支持的输入格式
