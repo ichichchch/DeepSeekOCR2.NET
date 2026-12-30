@@ -104,6 +104,7 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
                         systemPythonExe: pythonExe,
                         venvDir: envDir,
                         bootstrapDownloadTimeout: options.BootstrapDownloadTimeout,
+                        offlineInstall: options.PreferOfflineWheels || !string.IsNullOrWhiteSpace(options.OfflineWheelDirectory),
                         outputCallback: options.OutputDataReceived,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                 }

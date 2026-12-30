@@ -13,6 +13,7 @@ internal static class PythonVenvBootstrapper
         string systemPythonExe,
         string venvDir,
         TimeSpan bootstrapDownloadTimeout,
+        bool offlineInstall,
         PythonOutputReceivedHandler? outputCallback,
         CancellationToken cancellationToken)
     {
@@ -46,8 +47,10 @@ internal static class PythonVenvBootstrapper
             outputCallback,
             cancellationToken).ConfigureAwait(false);
 
-        if (created)
+        if (created && !offlineInstall)
         {
+            // The pip upgrade hits PyPI; skip it when installing from bundled
+            // wheels so air-gapped machines never need the index.
             await RunCheckedAsync(
                 venvPython,
                 venvDir,
@@ -93,11 +96,41 @@ internal static class PythonVenvBootstrapper
         PythonOutputReceivedHandler? outputCallback,
         CancellationToken cancellationToken)
     {
-        var args = new List<string> { "-m", "venv", "--without-pip" };
+        // A venv with bundled pip (ensurepip) installs fully offline, which the
+        // bundled-wheel route requires; --without-pip + get-pip.py is only the
+        // fallback for distributions whose python lacks ensurepip.
+        var args = new List<string> { "-m", "venv" };
+        if (!await SupportsEnsurePipAsync(systemPythonExe, venvDir, cancellationToken).ConfigureAwait(false))
+            args.Add("--without-pip");
         if (clear)
             args.Add("--clear");
         args.Add(venvDir);
         await RunCheckedAsync(systemPythonExe, venvDir, args, outputCallback, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> SupportsEnsurePipAsync(
+        string pythonExe,
+        string workingDir,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var probe = await ProcessUtil.RunPythonAsync(
+                pythonExe,
+                workingDir,
+                new[] { "-c", "import ensurepip" },
+                outputCallback: null,
+                cancellationToken).ConfigureAwait(false);
+            return probe.ExitCode == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static async Task<bool> MatchesInterpreterVersionAsync(

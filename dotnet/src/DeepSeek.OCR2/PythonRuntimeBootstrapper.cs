@@ -21,7 +21,9 @@ internal static class PythonRuntimeBootstrapper
     private const string NotFoundMessage =
         "A Python interpreter in the " + SupportedPythonRange + " range was not found. " +
         "The pinned Python dependencies publish no wheels outside that range, so Python 3.14+ is skipped. " +
-        "Install Python in the supported range or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath.";
+        "Install Python in the supported range or set DeepSeekOcr2LocalServerOptions.PythonExecutablePath. " +
+        "On Windows the interpreter is downloaded automatically; on Linux/macOS install a system Python or " +
+        "add the matching platform asset package (for example DeepSeek.OCR2.Assets.Python.linux-x64).";
 
     public static async Task<string> ResolvePythonExecutableAsync(DeepSeekOcr2LocalServerOptions options, CancellationToken cancellationToken)
     {
