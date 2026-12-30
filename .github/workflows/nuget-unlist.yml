@@ -25,6 +25,12 @@ jobs:
           # same endpoint) is the rollback. 404 counts as success because the
           # version was already unlisted or never published.
           $keepVersion = "${{ inputs.keep_version }}"
+          try {
+            $keepParsed = [version]$keepVersion
+          }
+          catch {
+            throw "keep_version '${keepVersion}' is not a parseable version"
+          }
           $ids = @(
             "DeepSeek.OCR2",
             "DeepSeek.OCR2.Core",
@@ -54,6 +60,17 @@ jobs:
             }
             foreach ($v in @($versions)) {
               if ($v -eq $keepVersion) { continue }
+              try {
+                $parsed = [version]$v
+              }
+              catch {
+                Write-Host "skip (unparseable version) $id $v"
+                continue
+              }
+              if ($parsed -ge $keepParsed) {
+                Write-Host "keep (not below ${keepVersion}) $id $v"
+                continue
+              }
               $uri = "https://www.nuget.org/api/v2/package/$id/$v"
               try {
                 Invoke-RestMethod -Method Delete -Uri $uri -Headers @{ "X-NuGet-ApiKey" = $env:NUGET_API_KEY } | Out-Null
