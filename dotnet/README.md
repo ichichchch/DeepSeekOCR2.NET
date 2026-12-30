@@ -167,7 +167,19 @@ var result = await session.Client.RecognizeAsync(
 
 ### 控制台进度显示
 
-Python 子进程的输出默认回显到当前控制台：依赖安装、模型加载会打印进度行（如 `[deepseek-ocr2] loading model ...`、`model loaded in 25.3s`），识别期间每 5 秒打印心跳（`ocr start`、`ocr running (10s)`、`ocr done in 38.4s`），排队中的请求也会提示。控制台输出被重定向（管道、CI 日志）时自动静默；需要完全关闭时：
+Python 子进程的输出默认回显到当前控制台，并按阶段分色：里程碑绿色加粗（`model loaded in 25.3s`、`ocr done in 38.4s`）、阶段切换青色（`loading model ...`、`ocr start`）、心跳暗灰色并缩进（`ocr running (10s)`，每 5 秒）、排队黄色（`ocr queued (inference in progress)`）；pip / tqdm / 模型自身的输出原样透传不着色。识别期间控制台例如：
+
+```text
+DeepSeek OCR2 server listening on 127.0.0.1:51379          ← 青
+loading model 'deepseek-ai/DeepSeek-OCR-2' (device=cpu)    ← 青
+model loaded in 25.3s                                      ← 绿加粗
+ocr start                                                  ← 青
+  ocr running (5s)                                         ← 暗灰，每 5 秒
+  ocr running (10s)
+ocr done in 38.4s                                          ← 绿加粗
+```
+
+颜色优先走 ANSI（自动开启 Windows 控制台的 VT 处理），不支持时退回 `Console.ForegroundColor`。控制台输出被重定向（管道、CI 日志）时自动静默；需要完全关闭时：
 
 ```csharp
 var options = new DeepSeekOcr2LocalServerOptions
@@ -176,7 +188,7 @@ var options = new DeepSeekOcr2LocalServerOptions
 };
 ```
 
-自定义处理仍走 `OutputDataReceived` 回调逐行接收 stdout/stderr，回显不影响回调。
+自定义处理仍走 `OutputDataReceived` 回调逐行接收 stdout/stderr（回调收到的是带 `[deepseek-ocr2] ` 前缀的原始行，回显不影响回调）。
 
 ### 性能优化
 

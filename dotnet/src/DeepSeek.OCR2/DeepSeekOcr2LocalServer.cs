@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -208,13 +209,135 @@ public sealed class DeepSeekOcr2LocalServer : IAsyncDisposable, IDisposable
             }
             else if (!Console.IsOutputRedirected)
             {
-                Console.Out.WriteLine(line);
+                EchoStdoutLine(line);
             }
         }
         catch
         {
         }
     }
+
+    // Progress lines are rendered without the "[deepseek-ocr2] " log prefix
+    // and colored by phase: milestones green (bold), heartbeat dim gray and
+    // indented, queued yellow, phase changes cyan. Non-progress output (pip,
+    // tqdm, model prints) passes through uncolored to keep its own look.
+    private static void EchoStdoutLine(string line)
+    {
+        const string LogPrefix = "[deepseek-ocr2] ";
+        string display;
+        string ansi;
+        ConsoleColor fallback;
+
+        if (line.StartsWith(LogPrefix, StringComparison.Ordinal))
+        {
+            display = line.Substring(LogPrefix.Length);
+            if (display.Contains("ocr running", StringComparison.Ordinal))
+            {
+                display = "  " + display;
+                ansi = "\x1b[90m";
+                fallback = ConsoleColor.DarkGray;
+            }
+            else if (display.Contains("queued", StringComparison.Ordinal))
+            {
+                ansi = "\x1b[33m";
+                fallback = ConsoleColor.Yellow;
+            }
+            else if (display.Contains("done in", StringComparison.Ordinal) ||
+                     display.Contains("loaded in", StringComparison.Ordinal))
+            {
+                ansi = "\x1b[1;32m";
+                fallback = ConsoleColor.Green;
+            }
+            else
+            {
+                ansi = "\x1b[36m";
+                fallback = ConsoleColor.Cyan;
+            }
+        }
+        else if (line.Contains("server listening", StringComparison.Ordinal))
+        {
+            display = line;
+            ansi = "\x1b[36m";
+            fallback = ConsoleColor.Cyan;
+        }
+        else
+        {
+            lock (ConsoleEchoGate)
+            {
+                Console.Out.WriteLine(line);
+            }
+            return;
+        }
+
+        if (UseAnsiColor())
+        {
+            lock (ConsoleEchoGate)
+            {
+                Console.Out.WriteLine(ansi + display + "\x1b[0m");
+            }
+        }
+        else
+        {
+            lock (ConsoleEchoGate)
+            {
+                var previous = Console.ForegroundColor;
+                Console.ForegroundColor = fallback;
+                try
+                {
+                    Console.Out.WriteLine(display);
+                }
+                finally
+                {
+                    Console.ForegroundColor = previous;
+                }
+            }
+        }
+    }
+
+    private static readonly object ConsoleEchoGate = new object();
+
+    private static int _ansiColorState; // 0 = unknown, 1 = available, 2 = unavailable
+
+    private static bool UseAnsiColor()
+    {
+        var state = _ansiColorState;
+        if (state == 0)
+        {
+            // Benign race: both pumps may probe once; enabling VT is idempotent.
+            state = TryEnableAnsiColor() ? 1 : 2;
+            _ansiColorState = state;
+        }
+        return state == 1;
+    }
+
+    private static bool TryEnableAnsiColor()
+    {
+        try
+        {
+            // Non-Windows terminals speak ANSI natively.
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                return true;
+            var handle = GetStdHandle(-11 /* STD_OUTPUT_HANDLE */);
+            if (!GetConsoleMode(handle, out var mode))
+                return false;
+            if ((mode & 4 /* ENABLE_VIRTUAL_TERMINAL_PROCESSING */) != 0)
+                return true;
+            return SetConsoleMode(handle, mode | 4);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetStdHandle(int nStdHandle);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetConsoleMode(IntPtr hConsoleHandle, out uint lpMode);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetConsoleMode(IntPtr hConsoleHandle, uint dwMode);
 
     private static async Task PumpOutputAsync(StreamReader reader, PythonOutputReceivedHandler? outputCallback, ProcessOutputTail outputTail, bool isError)
     {
