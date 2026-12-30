@@ -1,6 +1,7 @@
 .vscode/
 .vs/
 .idea/
+.qoder/
 
 .verify-venv/
 .venv/
@@ -23,7 +24,9 @@ artifacts/
 *.nupkg
 *.snupkg
 
-# Bundled assets are generated locally/CI for packaging; don't commit them
-dotnet/src/DeepSeek.OCR2/Bundled/python/
-dotnet/src/DeepSeek.OCR2/Bundled/wheels/
-dotnet/src/DeepSeek.OCR2/Bundled/models/
+# Bundled assets and downloaded archives are generated locally/CI for packaging; don't commit them
+dotnet/src/DeepSeek.OCR2/Bundled/
+
+# local scratch dirs for container E2E runs
+_e2e/
+_e2e_online/

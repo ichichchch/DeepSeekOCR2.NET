@@ -56,15 +56,15 @@ sealed class Program
         await TestClientContractAsync();
         Console.WriteLine("PASS contract");
 
-        var hasPython = await ProbePythonAsync();
-        if (!hasPython)
+        var pythonCommand = await ResolvePythonCommandAsync();
+        if (pythonCommand is null)
         {
-            Console.WriteLine("SKIP python integration tests (python 3.10+ not on PATH)");
+            Console.WriteLine("SKIP python integration tests (no python/python3 3.10+ on PATH)");
             return;
         }
 
-        await TestFakeServerIntegrationAsync();
-        await TestStartupCancellationKillsProcessAsync();
+        await TestFakeServerIntegrationAsync(pythonCommand);
+        await TestStartupCancellationKillsProcessAsync(pythonCommand);
         Console.WriteLine("ALL PASS");
     }
 
@@ -116,27 +116,35 @@ sealed class Program
             throw new InvalidOperationException($"Unexpected result: {result.Text}");
     }
 
-    private static async Task<bool> ProbePythonAsync()
+    private static async Task<string?> ResolvePythonCommandAsync()
     {
-        try
+        foreach (var command in new[] { "python", "python3" })
         {
-            var psi = new ProcessStartInfo("python", "-c \"import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)\"")
+            try
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            using var p = Process.Start(psi);
-            if (p is null) return false;
-            await p.WaitForExitAsync();
-            return p.ExitCode == 0;
+                var psi = new ProcessStartInfo(command)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                psi.ArgumentList.Add("-c");
+                psi.ArgumentList.Add("import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)");
+                using var p = Process.Start(psi);
+                if (p is null) continue;
+                await p.WaitForExitAsync();
+                if (p.ExitCode == 0)
+                    return command;
+            }
+            catch
+            {
+                // Try the next candidate (Win32Exception when not found).
+            }
         }
-        catch
-        {
-            return false;
-        }
+
+        return null;
     }
 
-    private static async Task TestFakeServerIntegrationAsync()
+    private static async Task TestFakeServerIntegrationAsync(string pythonCommand)
     {
         Environment.SetEnvironmentVariable("DEEPSEEK_OCR2_FAKE", "1");
         Environment.SetEnvironmentVariable("DEEPSEEK_OCR2_FAKE_DELAY_MS", "150");
@@ -151,7 +159,7 @@ sealed class Program
         {
             await using var session = await DeepSeekOcr2.CreateSessionAsync(new DeepSeekOcr2LocalServerOptions
             {
-                PythonExecutablePath = "python",
+                PythonExecutablePath = pythonCommand,
                 EnsureVenv = false,
                 WorkingDirectory = root,
                 WarmupOnStart = true,
@@ -244,10 +252,27 @@ sealed class Program
 
     private static readonly DateTime swStartGlobal = DateTime.UtcNow;
 
-    private static async Task TestStartupCancellationKillsProcessAsync()
+    private static Process[] GetPythonProcesses()
+    {
+        var processes = new List<Process>();
+        foreach (var name in new[] { "python", "python3" })
+        {
+            try
+            {
+                processes.AddRange(Process.GetProcessesByName(name));
+            }
+            catch
+            {
+            }
+        }
+
+        return processes.ToArray();
+    }
+
+    private static async Task TestStartupCancellationKillsProcessAsync(string pythonCommand)
     {
         var root = Path.Combine(Path.GetTempPath(), "deepseek-ocr2-cancel-test-" + Guid.NewGuid().ToString("N"));
-        var beforePids = Process.GetProcessesByName("python").Select(p => p.Id).ToHashSet();
+        var beforePids = GetPythonProcesses().Select(p => p.Id).ToHashSet();
 
         try
         {
@@ -257,7 +282,7 @@ sealed class Program
             {
                 await DeepSeekOcr2.CreateSessionAsync(new DeepSeekOcr2LocalServerOptions
                 {
-                    PythonExecutablePath = "python",
+                    PythonExecutablePath = pythonCommand,
                     EnsureVenv = false,
                     WorkingDirectory = root,
                     StartupTimeout = TimeSpan.FromSeconds(30),
@@ -272,7 +297,7 @@ sealed class Program
                 throw new InvalidOperationException("Expected startup cancellation.");
 
             await Task.Delay(1000);
-            var leaked = Process.GetProcessesByName("python").Where(p => !beforePids.Contains(p.Id)).ToArray();
+            var leaked = GetPythonProcesses().Where(p => !beforePids.Contains(p.Id)).ToArray();
             if (leaked.Length != 0)
             {
                 foreach (var p in leaked)

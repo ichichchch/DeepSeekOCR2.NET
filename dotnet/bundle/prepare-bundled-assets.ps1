@@ -1,6 +1,6 @@
 param(
   [string]$PythonVersion = "3.10.11",
-  [ValidateSet("win-x64")]
+  [ValidateSet("win-x64","linux-x64")]
   [string]$Rid = "win-x64",
   [ValidateSet("cpu","cu118")]
   [string]$TorchPreset = "cpu",
@@ -12,6 +12,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# python-build-standalone release used for the linux-x64 portable runtime.
+$PbsVersion = "3.12.16"
+$PbsTag = "20261215"
+
 function Write-Utf8NoBom {
   param([string]$Path, [string]$Content)
   # A BOM in a ._pth file corrupts its first path entry, which breaks the
@@ -19,9 +23,78 @@ function Write-Utf8NoBom {
   [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
 }
 
-$repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $out = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDir))
 New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+if ($Rid -eq "linux-x64") {
+  # Windows tar.exe cannot create symlinks, so the linux runtime is prepared
+  # inside a Docker Linux container (which also replaces the symlinked
+  # interpreter entry points with real files, because NuGet restore does not
+  # preserve symlinks either).
+  $effectivePythonVersion = if ($PythonVersion -eq "3.10.11") { $PbsVersion } else { $PythonVersion }
+
+  & docker version *> $null
+  if ($LASTEXITCODE -ne 0) {
+    throw "Preparing linux-x64 assets requires a running Docker daemon (Windows tar.exe cannot create the symlinks of the python-build-standalone archive). Start Docker Desktop and retry."
+  }
+
+  $pythonDir = Join-Path $out ("python\\$Rid\\$effectivePythonVersion")
+  $wheelsDir = Join-Path $out ("wheels\\$Rid")
+  $modelDir = Join-Path $out ("models\\DeepSeek-OCR-2")
+  New-Item -ItemType Directory -Force -Path $pythonDir, $wheelsDir, $modelDir | Out-Null
+
+  $containerPython = "/repo/dotnet/src/DeepSeek.OCR2/Bundled/python/$Rid/$effectivePythonVersion/bin/python3"
+
+  $pythonExe = Join-Path $pythonDir "bin\\python3"
+  $pythonBinName = "python" + $effectivePythonVersion.Substring(0, $effectivePythonVersion.LastIndexOf('.'))
+  if (!(Test-Path $pythonExe)) {
+    $tempDir = Join-Path $out "_temp"
+    New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+    $tarName = "cpython-$PbsVersion+$PbsTag-x86_64-unknown-linux-gnu-install_only.tar.gz"
+    $tarPath = Join-Path $tempDir $tarName
+    if (!(Test-Path $tarPath)) {
+      $url = "https://github.com/astral-sh/python-build-standalone/releases/download/$PbsTag/cpython-$([uri]::EscapeDataString("$PbsVersion+$PbsTag"))-x86_64-unknown-linux-gnu-install_only.tar.gz"
+      Write-Host "Downloading python-build-standalone: $url"
+      Invoke-WebRequest -Uri $url -OutFile $tarPath
+    }
+
+    Write-Host "Extracting PBS runtime inside Docker: $pythonDir"
+    & docker run --rm -v "${repoRoot}:/repo" ubuntu:24.04 bash -c @(
+      "mkdir -p /repo/dotnet/src/DeepSeek.OCR2/Bundled/python/$Rid/$effectivePythonVersion",
+      "tar -xzf '/repo/dotnet/src/DeepSeek.OCR2/Bundled/_temp/$tarName' -C /repo/dotnet/src/DeepSeek.OCR2/Bundled/python/$Rid/$effectivePythonVersion --strip-components=1",
+      "cd /repo/dotnet/src/DeepSeek.OCR2/Bundled/python/$Rid/$effectivePythonVersion",
+      "find . -type l -delete",
+      "cp bin/$pythonBinName bin/python3",
+      "./bin/python3 --version"
+    ) -join " && "
+    if ($LASTEXITCODE -ne 0) { throw "Docker extraction of the linux runtime failed (exit $LASTEXITCODE)" }
+  }
+
+  if (-not $SkipTorch) {
+    Write-Host "Downloading linux wheels into: $wheelsDir"
+    $indexUrl = if ($TorchPreset -eq "cu118") { "https://download.pytorch.org/whl/cu118" } else { "https://download.pytorch.org/whl/cpu" }
+    # torch declares setuptools as a dependency: keep the setuptools wheel in
+    # the set -- Python 3.12+ venvs no longer bundle setuptools via ensurepip,
+    # so --no-index installs fail without it (3.10's ensurepip still covers it).
+    & docker run --rm -v "${repoRoot}:/repo" ubuntu:24.04 $containerPython -m pip download torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 -r /repo/dotnet/src/DeepSeek.OCR2/Python/requirements_runtime.txt -d /repo/dotnet/src/DeepSeek.OCR2/Bundled/wheels/$Rid --index-url $indexUrl --extra-index-url https://pypi.org/simple
+    if ($LASTEXITCODE -ne 0) { throw "pip download for linux wheels failed (exit $LASTEXITCODE)" }
+  }
+
+  if (-not $SkipModel) {
+    Write-Host "Downloading model snapshot into: $modelDir (linux runtime)"
+    $hfTarget = "/repo/dotnet/src/DeepSeek.OCR2/Bundled/_temp/hf_hub"
+    & docker run --rm -v "${repoRoot}:/repo" ubuntu:24.04 bash -c @(
+      "rm -rf $hfTarget",
+      "$containerPython -m pip install --target $hfTarget huggingface_hub",
+      "PYTHONPATH=$hfTarget $containerPython /repo/dotnet/bundle/snapshot_hf_model.py --model $ModelId --out /repo/dotnet/src/DeepSeek.OCR2/Bundled/models/DeepSeek-OCR-2"
+    ) -join " && "
+    if ($LASTEXITCODE -ne 0) { throw "model snapshot download failed (exit $LASTEXITCODE)" }
+  }
+
+  Write-Host "Done. Bundled assets root: $out"
+  exit 0
+}
 
 $pythonDir = Join-Path $out ("python\\$Rid\\$PythonVersion")
 $wheelsDir = Join-Path $out ("wheels\\$Rid")

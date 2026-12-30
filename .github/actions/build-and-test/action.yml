@@ -15,18 +15,18 @@ runs:
         dotnet-version: "10.0.x"
     - name: Prepare local artifacts source
       shell: pwsh
-      run: New-Item -ItemType Directory -Force -Path .\dotnet\artifacts | Out-Null
+      run: New-Item -ItemType Directory -Force -Path ./dotnet/artifacts | Out-Null
     - name: Restore
       shell: pwsh
-      run: dotnet restore .\dotnet\DeepSeek.OCR2.ci.slnf
+      run: dotnet restore ./dotnet/DeepSeek.OCR2.ci.slnf
     - name: Build
       shell: pwsh
-      run: dotnet build .\dotnet\DeepSeek.OCR2.ci.slnf -c Release --no-restore
+      run: dotnet build ./dotnet/DeepSeek.OCR2.ci.slnf -c Release --no-restore
     - name: Pack
       shell: pwsh
       working-directory: dotnet
       run: |
-        $packScriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\pack.ps1", "-Configuration", "Release", "-Output", "artifacts", "-PackPlaceholderAssets", "-PackBundled")
+        $packScriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "pack.ps1", "-Configuration", "Release", "-Output", "artifacts", "-PackPlaceholderAssets", "-PackBundled")
         $version = "${{ inputs.version }}"
         if ($version -match '^v?(\d+\.\d+\.\d+.*)$') {
           $packScriptArgs += @("-Version", $Matches[1])
@@ -36,27 +36,37 @@ runs:
     - name: Client contract test
       shell: pwsh
       run: |
-        dotnet run --project .\dotnet\tests\DeepSeek.OCR2.ClientContractTest\DeepSeek.OCR2.ClientContractTest.csproj -c Release
+        dotnet run --project ./dotnet/tests/DeepSeek.OCR2.ClientContractTest/DeepSeek.OCR2.ClientContractTest.csproj -c Release
         if ($LASTEXITCODE -ne 0) { throw "ClientContractTest failed" }
     - name: NuGet smoke test (local artifacts only)
       shell: pwsh
       run: |
         $env:NUGET_PACKAGES = Join-Path $env:RUNNER_TEMP "nuget-smoke-packages"
-        $proj = ".\dotnet\tests\DeepSeek.OCR2.NuGetSmokeTest\DeepSeek.OCR2.NuGetSmokeTest.csproj"
-        $source = (Resolve-Path ".\dotnet\artifacts").Path
-        $metaPkg = Get-ChildItem ".\dotnet\artifacts\DeepSeek.OCR2.*.nupkg" | Where-Object { $_.Name -match '^DeepSeek\.OCR2\.[0-9]+\.[0-9]+\.[0-9]+\.nupkg$' } | Select-Object -First 1
+        $proj = "./dotnet/tests/DeepSeek.OCR2.NuGetSmokeTest/DeepSeek.OCR2.NuGetSmokeTest.csproj"
+        $source = (Resolve-Path "./dotnet/artifacts").Path
+        $metaPkg = Get-ChildItem (Join-Path $source "DeepSeek.OCR2.*.nupkg") | Where-Object { $_.Name -match '^DeepSeek\.OCR2\.[0-9]+\.[0-9]+\.[0-9]+\.nupkg$' } | Select-Object -First 1
         if (-not $metaPkg) { throw "Meta nupkg not found in dotnet/artifacts" }
         $null = $metaPkg.Name -match '^DeepSeek\.OCR2\.(.+)\.nupkg$'
         $env:SmokeTestPackageVersion = $Matches[1]
         dotnet restore $proj --force --no-cache
         if ($LASTEXITCODE -ne 0) { throw "Smoke test restore failed" }
-        $ids = @("DeepSeek.OCR2", "DeepSeek.OCR2.Core", "DeepSeek.OCR2.Assets.Python.win-x64", "DeepSeek.OCR2.Assets.Wheels.win-x64", "DeepSeek.OCR2.Assets.Model", "DeepSeek.OCR2.Bundled")
+        $ids = @(
+          "DeepSeek.OCR2",
+          "DeepSeek.OCR2.Core",
+          "DeepSeek.OCR2.Assets.Python.win-x64",
+          "DeepSeek.OCR2.Assets.Wheels.win-x64",
+          "DeepSeek.OCR2.Assets.Python.linux-x64",
+          "DeepSeek.OCR2.Assets.Wheels.linux-x64",
+          "DeepSeek.OCR2.Assets.Model",
+          "DeepSeek.OCR2.Bundled",
+          "DeepSeek.OCR2.Bundled.linux-x64"
+        )
         foreach ($id in $ids) {
-          $localPkg = Get-ChildItem "$source\*.nupkg" | Where-Object { $_.Name -match ('^' + [regex]::Escape($id) + '\.\d+\.\d+\.\d+.*\.nupkg$') } | Select-Object -First 1
+          $localPkg = Get-ChildItem (Join-Path $source "*.nupkg") | Where-Object { $_.Name -match ('^' + [regex]::Escape($id) + '\.\d+\.\d+\.\d+.*\.nupkg$') } | Select-Object -First 1
           if (-not $localPkg) { throw "Local package not found for $id" }
           $ver = $localPkg.BaseName.Substring($id.Length + 1)
           $pkgIdLower = $id.ToLowerInvariant()
-          $cached = Join-Path $env:NUGET_PACKAGES "$pkgIdLower\$ver\$pkgIdLower.$ver.nupkg"
+          $cached = Join-Path $env:NUGET_PACKAGES (Join-Path $pkgIdLower (Join-Path $ver "$pkgIdLower.$ver.nupkg"))
           if (-not (Test-Path $cached)) { throw "Expected package $id $ver was not restored" }
           if ((Get-FileHash $localPkg.FullName).Hash -ne (Get-FileHash $cached).Hash) {
             throw "Restored package hash mismatch (not built from local artifacts): $($localPkg.Name)"
