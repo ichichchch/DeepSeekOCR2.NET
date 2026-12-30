@@ -28,6 +28,7 @@ Referencing this package is equivalent to referencing the meta package: the same
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;torch;offline;model;air-gapped;win-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.0.8: version alignment; this package now carries only the win-x64 asset set - the linux-x64 offline distribution moved to DeepSeek.OCR2.Bundled.linux-x64
 - 1.0.7: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.6: version alignment with the rest of the package line; the bundled wheel set now includes accelerate and psutil, required by the low-memory model loading introduced in this release
 - 1.0.5: version alignment with the rest of the package line; the description and README are unchanged
@@ -56,10 +57,20 @@ Asset content: not included in this package.</Description>
   </ItemGroup>
 
   <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
-    <None Include="..\DeepSeek.OCR2\Bundled\**\*"
-          Exclude="..\DeepSeek.OCR2\Bundled\_temp\**;..\DeepSeek.OCR2\Bundled\models\DeepSeek-OCR-2\.cache\**;..\DeepSeek.OCR2\Bundled\python\win-x64\**\__pycache__\**;..\DeepSeek.OCR2\Bundled\python\win-x64\**\python-*-embed-amd64.zip"
+    <None Include="..\DeepSeek.OCR2\Bundled\python\win-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\python\win-x64\**\__pycache__\**;..\DeepSeek.OCR2\Bundled\python\win-x64\**\python-*-embed-amd64.zip"
           Pack="true"
-          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\python\win-x64\"
+          PackageCopyToOutput="true" />
+    <None Include="..\DeepSeek.OCR2\Bundled\wheels\win-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\wheels\win-x64\**\__pycache__\**"
+          Pack="true"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\wheels\win-x64\"
+          PackageCopyToOutput="true" />
+    <None Include="..\DeepSeek.OCR2\Bundled\models\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\models\DeepSeek-OCR-2\.cache\**"
+          Pack="true"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\models\"
           PackageCopyToOutput="true" />
   </ItemGroup>
 

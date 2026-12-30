@@ -7,6 +7,9 @@
       "src\\DeepSeek.OCR2.Bundled\\DeepSeek.OCR2.Bundled.csproj",
       "src\\DeepSeek.OCR2.Assets.Python.win-x64\\DeepSeek.OCR2.Assets.Python.win-x64.csproj",
       "src\\DeepSeek.OCR2.Assets.Wheels.win-x64\\DeepSeek.OCR2.Assets.Wheels.win-x64.csproj",
+      "src\\DeepSeek.OCR2.Assets.Python.linux-x64\\DeepSeek.OCR2.Assets.Python.linux-x64.csproj",
+      "src\\DeepSeek.OCR2.Assets.Wheels.linux-x64\\DeepSeek.OCR2.Assets.Wheels.linux-x64.csproj",
+      "src\\DeepSeek.OCR2.Bundled.linux-x64\\DeepSeek.OCR2.Bundled.linux-x64.csproj",
       "src\\DeepSeek.OCR2.Assets.Model\\DeepSeek.OCR2.Assets.Model.csproj",
       "samples\\DeepSeek.OCR2.SampleConsole\\DeepSeek.OCR2.SampleConsole.csproj",
       "tests\\DeepSeek.OCR2.ClientContractTest\\DeepSeek.OCR2.ClientContractTest.csproj"

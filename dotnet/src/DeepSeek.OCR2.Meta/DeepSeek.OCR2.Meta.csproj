@@ -27,6 +27,7 @@ Referencing DeepSeek.OCR2.Core instead gives the same library without the asset 
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;offline;full;meta;metapackage</PackageTags>
     <PackageReleaseNotes>
+- 1.0.8: cross-platform support: the meta package still wires the win-x64 asset set - on Linux reference DeepSeek.OCR2.Core plus the linux-x64 asset packages, or the single-package offline distribution DeepSeek.OCR2.Bundled.linux-x64 (see the README platform matrix)
 - 1.0.7: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.6: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.5: version alignment with the rest of the package line; the description and README are unchanged

@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+
+    <PackageId>DeepSeek.OCR2.Assets.Python.linux-x64</PackageId>
+    <Title>DeepSeek OCR2 Portable Python Runtime (linux-x64)</Title>
+    <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">The portable Python runtime for DeepSeek.OCR2 on Linux x64: the python-build-standalone CPython 3.12.16 distribution that the local inference server runs on.
+
+This package carries the runtime itself: the prepared files are copied into your output directory under DeepSeek.OCR2/bundled/python/linux-x64/ during the build, and the runner uses that runtime instead of requiring a system Python, so the OCR stack stays self-contained on the machine and no distribution packages need to be installed first.
+
+The runner re-marks the interpreter as executable after restore, because NuGet does not preserve the unix permission bits.
+
+Linux x64 only. On Windows use DeepSeek.OCR2.Assets.Python.win-x64; on other Linux/macOS architectures install Python 3.10-3.13 yourself (the pinned torch stack publishes no wheels for Python 3.14+).
+
+Asset content: included in this package.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The portable Python runtime for DeepSeek.OCR2 on Linux x64: the python-build-standalone CPython 3.12.16 distribution that the local inference server runs on.
+
+Installing this package removes the "install Python first" step. When the runtime is present next to the client, the runner uses it instead of requiring a system Python, so the OCR stack stays self-contained on the machine and no distribution packages need to be installed first.
+
+This build from nuget.org carries the build integration only: the runtime files are not part of the package, because the prepared runtime does not fit the gallery's per-package size limit. The runner therefore falls back to a system Python (any 3.10-3.13 on PATH) at first run. A build packed with prepared assets ships the runtime content in this package instead.
+
+Linux x64 only. On Windows use DeepSeek.OCR2.Assets.Python.win-x64; on other Linux/macOS architectures install Python 3.10-3.13 yourself (the pinned torch stack publishes no wheels for Python 3.14+).
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;python;runtime;portable;offline;linux-x64</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.8: first release: the linux-x64 portable runtime (python-build-standalone CPython 3.12.16); the runtime probes for the current platform RID instead of hard-coding win-x64
+    </PackageReleaseNotes>
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <RepositoryUrl>https://github.com/ichichchch/DeepSeekOCR2.NET.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeepSeek.OCR2\DeepSeek.OCR2.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
+    <!-- __pycache__ is excluded: the bytecode caches are regenerated on
+         first run, and shipping them pushes package paths past the
+         Windows MAX_PATH limit during restore. -->
+    <None Include="..\DeepSeek.OCR2\Bundled\python\linux-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\python\linux-x64\**\__pycache__\**"
+          Pack="true"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\python\linux-x64\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="buildTransitive\DeepSeek.OCR2.Assets.Python.linux-x64.targets"
+          Pack="true"
+          PackagePath="buildTransitive\" />
+  </ItemGroup>
+
+</Project>

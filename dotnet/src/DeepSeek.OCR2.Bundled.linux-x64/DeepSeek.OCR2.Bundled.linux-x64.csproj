@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+
+    <PackageId>DeepSeek.OCR2.Bundled.linux-x64</PackageId>
+    <Title>DeepSeek OCR2 Offline Distribution (linux-x64)</Title>
+    <DeepSeekOcr2HasAssetContent Condition="'$(DeepSeekOcr2HasAssetContent)' == ''">false</DeepSeekOcr2HasAssetContent>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">The single-package offline distribution of DeepSeek.OCR2 for Linux x64: the portable Python runtime, the offline torch wheel set and the DeepSeek-OCR-2 model snapshot travel together in one package.
+
+This package carries the full asset set: the prepared files are copied into your output directory under DeepSeek.OCR2/bundled/ during the build, so the OCR stack needs no network at all - no system Python, no PyPI access, no model fetch. This is the simplest way to carry DeepSeek.OCR2 into an air-gapped Linux network: copy this one .nupkg across the boundary, point a local folder source at it and restore.
+
+Referencing this package is equivalent to referencing Core plus the three linux-x64 asset packages: the same output layout and the same runtime behaviour, delivered as one file instead of four.
+
+Asset content: included in this package.</Description>
+    <Description Condition="'$(DeepSeekOcr2HasAssetContent)' != 'true'">The single-package offline distribution of DeepSeek.OCR2 for Linux x64: the portable Python runtime, the offline torch wheel set and the DeepSeek-OCR-2 model snapshot travel together in one package.
+
+This build from nuget.org carries the build integration only: the asset files are not part of the package, because the prepared asset set exceeds the gallery's per-package size limit. The runner therefore acquires the components it needs at first run. A build packed with prepared assets ships the full asset content in this package instead, and that variant is the one intended for air-gapped transfer.
+
+Referencing this package is equivalent to referencing Core plus the three linux-x64 asset packages: the same output layout and the same runtime behaviour, delivered as one file instead of four.
+
+Asset content: not included in this package.</Description>
+    <PackageTags>deepseek;ocr;python;torch;offline;model;air-gapped;linux-x64</PackageTags>
+    <PackageReleaseNotes>
+- 1.0.8: first release: the linux-x64 single-package offline distribution (portable CPython 3.12.16 runtime, offline CPU wheels, DeepSeek-OCR-2 model snapshot)
+    </PackageReleaseNotes>
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <RepositoryUrl>https://github.com/ichichchch/DeepSeekOCR2.NET.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <RepositoryBranch Condition="'$(RepositoryBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</RepositoryBranch>
+    <RepositoryCommit Condition="'$(RepositoryCommit)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</RepositoryCommit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeepSeek.OCR2\DeepSeek.OCR2.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="..\..\..\LICENSE.txt" Link="LICENSE.txt" Pack="true" PackagePath="" />
+    <None Include="..\DeepSeek.OCR2\icon.png" Link="icon.png" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DeepSeekOcr2HasAssetContent)' == 'true'">
+    <None Include="..\DeepSeek.OCR2\Bundled\python\linux-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\python\linux-x64\**\__pycache__\**"
+          Pack="true"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\python\linux-x64\"
+          PackageCopyToOutput="true" />
+    <None Include="..\DeepSeek.OCR2\Bundled\wheels\linux-x64\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\wheels\linux-x64\**\__pycache__\**"
+          Pack="true"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\wheels\linux-x64\"
+          PackageCopyToOutput="true" />
+    <None Include="..\DeepSeek.OCR2\Bundled\models\**\*"
+          Exclude="..\DeepSeek.OCR2\Bundled\models\DeepSeek-OCR-2\.cache\**"
+          Pack="true"
+          PackagePath="contentFiles\any\any\DeepSeek.OCR2\bundled\models\"
+          PackageCopyToOutput="true" />
+  </ItemGroup>
+
+</Project>
