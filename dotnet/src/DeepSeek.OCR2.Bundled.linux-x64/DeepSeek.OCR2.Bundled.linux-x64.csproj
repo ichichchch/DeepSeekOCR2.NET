@@ -28,6 +28,7 @@ Referencing this package is equivalent to referencing Core plus the three linux-
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;torch;offline;model;air-gapped;linux-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.1.0: clean-baseline version alignment; the linux-x64 asset content is unchanged
 - 1.0.8: first release: the linux-x64 single-package offline distribution (portable CPython 3.12.16 runtime, offline CPU wheels, DeepSeek-OCR-2 model snapshot)
     </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>

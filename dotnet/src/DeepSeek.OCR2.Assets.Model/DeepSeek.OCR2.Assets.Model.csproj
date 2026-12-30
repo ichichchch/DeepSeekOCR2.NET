@@ -30,6 +30,7 @@ Model licence and attribution follow the upstream repository.
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;model;offline;huggingface;weights</PackageTags>
     <PackageReleaseNotes>
+- 1.1.0: clean-baseline version alignment; the model snapshot is unchanged
 - 1.0.8: version alignment; the model snapshot is platform-neutral and works with both the win-x64 and linux-x64 asset sets
 - 1.0.7: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.6: version alignment with the rest of the package line; the description and README are unchanged

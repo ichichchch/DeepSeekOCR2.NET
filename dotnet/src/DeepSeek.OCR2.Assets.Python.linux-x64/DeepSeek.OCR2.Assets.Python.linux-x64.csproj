@@ -33,6 +33,7 @@ Linux x64 only. On Windows use DeepSeek.OCR2.Assets.Python.win-x64; on other Lin
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;runtime;portable;offline;linux-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.1.0: clean-baseline version alignment; the runtime is unchanged
 - 1.0.8: first release: the linux-x64 portable runtime (python-build-standalone CPython 3.12.16); the runtime probes for the current platform RID instead of hard-coding win-x64
     </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>

@@ -30,6 +30,7 @@ Windows x64 only.
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;torch;wheels;offline;win-x64;pypi</PackageTags>
     <PackageReleaseNotes>
+- 1.1.0: clean-baseline version alignment; the wheel set is unchanged
 - 1.0.8: version alignment; the wheel set is unchanged - on Linux use the new DeepSeek.OCR2.Assets.Wheels.linux-x64
 - 1.0.7: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.6: the prepared wheel set now includes accelerate and psutil, required by the low-memory model loading introduced in this release

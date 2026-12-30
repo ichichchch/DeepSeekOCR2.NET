@@ -30,6 +30,7 @@ Linux x64 only (manylinux wheels for CPython 3.12).
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;torch;wheels;offline;linux-x64;pypi</PackageTags>
     <PackageReleaseNotes>
+- 1.1.0: clean-baseline version alignment; the wheel set is unchanged
 - 1.0.8: first release: the linux-x64 offline wheel set (torch 2.6.0+cpu and the pinned runtime dependencies, manylinux cp312)
     </PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>

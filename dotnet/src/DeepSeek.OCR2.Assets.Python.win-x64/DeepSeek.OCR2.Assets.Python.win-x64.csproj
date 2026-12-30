@@ -31,6 +31,7 @@ Windows x64 only. On Linux and macOS, install Python 3.10-3.13 yourself (the pin
 Asset content: not included in this package.</Description>
     <PackageTags>deepseek;ocr;python;runtime;embeddable;offline;win-x64</PackageTags>
     <PackageReleaseNotes>
+- 1.1.0: clean-baseline version alignment; the runtime is unchanged
 - 1.0.8: version alignment; the runtime is unchanged - on Linux use the new DeepSeek.OCR2.Assets.Python.linux-x64
 - 1.0.7: version alignment with the rest of the package line; the description and README are unchanged
 - 1.0.6: version alignment with the rest of the package line; the description and README are unchanged
