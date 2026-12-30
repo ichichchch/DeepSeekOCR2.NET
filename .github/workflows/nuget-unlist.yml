@@ -1,0 +1,79 @@
+name: nuget-unlist
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_version:
+        description: "Version that must stay listed; every older version of every package id gets unlisted"
+        required: true
+        default: "1.1.0"
+
+jobs:
+  unlist:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Unlist every version below the current release
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not $env:NUGET_API_KEY) { throw "NUGET_API_KEY not set" }
+
+          # nuget.org never deletes published versions, so unlist only hides
+          # them: exact-version installs keep working and relist (POST to the
+          # same endpoint) is the rollback. 404 counts as success because the
+          # version was already unlisted or never published.
+          $keepVersion = "${{ inputs.keep_version }}"
+          $ids = @(
+            "DeepSeek.OCR2",
+            "DeepSeek.OCR2.Core",
+            "DeepSeek.OCR2.Assets.Python.win-x64",
+            "DeepSeek.OCR2.Assets.Wheels.win-x64",
+            "DeepSeek.OCR2.Assets.Python.linux-x64",
+            "DeepSeek.OCR2.Assets.Wheels.linux-x64",
+            "DeepSeek.OCR2.Assets.Model",
+            "DeepSeek.OCR2.Bundled",
+            "DeepSeek.OCR2.Bundled.linux-x64"
+          )
+
+          $failures = @()
+          $unlisted = 0
+          foreach ($id in $ids) {
+            $indexUrl = "https://api.nuget.org/v3-flatcontainer/$($id.ToLowerInvariant())/index.json"
+            $versions = @()
+            try {
+              # strip a possible UTF-8 BOM before parsing
+              $raw = (Invoke-WebRequest -Uri $indexUrl -UseBasicParsing).Content.Trim([char]0xFEFF)
+              $versions = (ConvertFrom-Json $raw).versions
+            }
+            catch {
+              Write-Host "version index FAILED for ${id}: $($_.Exception.Message)"
+              $failures += "${id} (index)"
+              continue
+            }
+            foreach ($v in @($versions)) {
+              if ($v -eq $keepVersion) { continue }
+              $uri = "https://www.nuget.org/api/v2/package/$id/$v"
+              try {
+                Invoke-RestMethod -Method Delete -Uri $uri -Headers @{ "X-NuGet-ApiKey" = $env:NUGET_API_KEY } | Out-Null
+                Write-Host "unlisted $id $v"
+                $unlisted++
+              }
+              catch {
+                $code = try { [int]$_.Exception.Response.StatusCode } catch { "n/a" }
+                if ($code -eq 404) {
+                  Write-Host "already unlisted (404) $id $v"
+                }
+                else {
+                  Write-Host "unlist FAILED $id ${v}: HTTP $code"
+                  $failures += "$id $v"
+                }
+              }
+            }
+          }
+          Write-Host "unlisted count: $unlisted"
+          if ($failures.Count -gt 0) {
+            throw "unlist failures: $($failures -join ', ')"
+          }
+          Write-Host "every version below $keepVersion is now unlisted"
