@@ -22,7 +22,7 @@ dotnet add package DeepSeek.OCR2.Core
 
 ### 路线二：内网机器（可访问私有源）
 
-私有源上需发布全部 5 个包（打包与推送方法见文末「仓库维护者」章节）。先在解决方案根目录放一个 `NuGet.config`，只保留私有源：
+私有源上需发布全部 9 个包（打包与推送方法见文末「仓库维护者」章节）。先在解决方案根目录放一个 `NuGet.config`，只保留私有源：
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -34,10 +34,19 @@ dotnet add package DeepSeek.OCR2.Core
 </configuration>
 ```
 
-然后引用 meta 包（= Core + 全部三个资产包）：
+Windows 机器引用 meta 包（= Core + 三个 win-x64 资产包）：
 
 ```powershell
 dotnet add package DeepSeek.OCR2
+```
+
+Linux x64 机器没有 meta 包，直接引用对应平台的资产组合（= Core + linux-x64 运行时与 wheels + 模型）：
+
+```bash
+dotnet add package DeepSeek.OCR2.Core
+dotnet add package DeepSeek.OCR2.Assets.Python.linux-x64
+dotnet add package DeepSeek.OCR2.Assets.Wheels.linux-x64
+dotnet add package DeepSeek.OCR2.Assets.Model
 ```
 
 构建时资产包会自动把 Python 运行时、wheels、模型快照复制到输出目录的 `DeepSeek.OCR2/bundled/` 下；运行时检测到 bundled 资产后会跳过全部在线引导（详见「离线/资产包的运行时行为」）。
@@ -49,7 +58,8 @@ dotnet add package DeepSeek.OCR2
 无法访问任何 NuGet 源的机器，用 U 盘等把下面两个包文件拷贝进去（Bundled 传递依赖 Core，这两个文件即可自给）：
 
 - `DeepSeek.OCR2.Core.<版本>.nupkg`（约 130 KB）
-- `DeepSeek.OCR2.Bundled.<版本>.nupkg`（约 5.2 GB，单包含全部资产）
+- Windows 目标机：`DeepSeek.OCR2.Bundled.<版本>.nupkg`（约 5.2 GB，单包含全部 win-x64 资产）
+- Linux x64 目标机：`DeepSeek.OCR2.Bundled.linux-x64.<版本>.nupkg`（约 6.5 GB，单包含全部 linux-x64 资产）
 
 在目标机上放进任意文件夹（例如 `D:\feed`），在 `NuGet.config` 中注册为本地源：
 
@@ -67,7 +77,7 @@ dotnet add package DeepSeek.OCR2.Bundled
 
 ### 半离线拼装（可选）
 
-三个资产包各自独立探测、独立生效，可以缺什么补什么，例如机器已有 Python、只缺依赖与模型：
+资产包各自独立探测、独立生效，可以缺什么补什么，例如 Windows 机器已有 Python、只缺依赖与模型：
 
 ```powershell
 dotnet add package DeepSeek.OCR2.Core
@@ -75,18 +85,29 @@ dotnet add package DeepSeek.OCR2.Assets.Wheels.win-x64
 dotnet add package DeepSeek.OCR2.Assets.Model
 ```
 
+Linux x64 机器同理：
+
+```bash
+dotnet add package DeepSeek.OCR2.Core
+dotnet add package DeepSeek.OCR2.Assets.Wheels.linux-x64
+dotnet add package DeepSeek.OCR2.Assets.Model
+```
+
 ### 可用包说明
 
-六个包 ID 在 nuget.org 与私有源上都有，**区别在于资产内容是否随包附带**：
+九个包 ID 在 nuget.org 与私有源上都有，**区别在于资产内容是否随包附带**：
 
-| 包 | nuget.org | 私有源 / 本地 | 说明 |
-| --- | --- | --- | --- |
-| `DeepSeek.OCR2.Core` | 完整内容 | 完整内容 | 核心客户端 + 自动环境配置（默认在线安装依赖） |
-| `DeepSeek.OCR2` | 集成形态 | 完整资产 | meta 包 = Core + 全部资产包 |
-| `DeepSeek.OCR2.Assets.Python.win-x64` | 集成形态 | 完整资产 | Windows 便携 Python 环境（可选） |
-| `DeepSeek.OCR2.Assets.Wheels.win-x64` | 集成形态 | 完整资产 | 离线依赖包（可选） |
-| `DeepSeek.OCR2.Assets.Model` | 集成形态 | 完整资产 | 模型快照（可选） |
-| `DeepSeek.OCR2.Bundled` | 集成形态 | 完整资产 | 单包离线版本（全部资产打进一个包，体积约 5.2 GB，适合拷入隔离网络） |
+| 包 | nuget.org | 私有源 / 本地 | 平台 | 说明 |
+| --- | --- | --- | --- | --- |
+| `DeepSeek.OCR2.Core` | 完整内容 | 完整内容 | 全平台 | 核心客户端 + 自动环境配置（默认在线安装依赖） |
+| `DeepSeek.OCR2` | 集成形态 | 完整资产 | Windows | meta 包 = Core + win-x64 三个资产包 |
+| `DeepSeek.OCR2.Assets.Python.win-x64` | 集成形态 | 完整资产 | Windows | Windows 便携 Python 环境（可选） |
+| `DeepSeek.OCR2.Assets.Wheels.win-x64` | 集成形态 | 完整资产 | Windows | Windows 离线依赖包（可选） |
+| `DeepSeek.OCR2.Assets.Python.linux-x64` | 集成形态 | 完整资产 | Linux x64 | Linux 便携 Python 运行时（python-build-standalone CPython 3.12.16，可选） |
+| `DeepSeek.OCR2.Assets.Wheels.linux-x64` | 集成形态 | 完整资产 | Linux x64 | Linux 离线依赖包（manylinux cp312，可选） |
+| `DeepSeek.OCR2.Assets.Model` | 集成形态 | 完整资产 | 全平台 | 模型快照（可选，平台无关） |
+| `DeepSeek.OCR2.Bundled` | 集成形态 | 完整资产 | Windows | Windows 单包离线版本（全部 win-x64 资产，约 5.2 GB） |
+| `DeepSeek.OCR2.Bundled.linux-x64` | 集成形态 | 完整资产 | Linux x64 | Linux 单包离线版本（全部 linux-x64 资产，约 5.6 GB） |
 
 每个包在 nuget.org 上都有自己的描述（标题、说明、标签、发行说明）与包级 README，页面上不会共用同一段文字。
 
@@ -99,7 +120,8 @@ dotnet add package DeepSeek.OCR2.Assets.Model
 ## 先决条件
 
 - **Windows**：无需预装 Python，首次运行会自动配置所需环境
-- **Linux/macOS**：需要预装 Python 3.10–3.13（启动时会校验版本范围：低于 3.10 直接报错；3.14+ 会因钉选的 torch 2.6.0 / tokenizers 0.20.3 没有 cp314 wheel 而被跳过；便携 Python 自动下载仅支持 Windows）
+- **Linux x64**：可预装 Python 3.10–3.13（启动时校验版本范围；3.14+ 会因钉选的 torch 2.6.0 / tokenizers 0.20.3 没有 cp314 wheel 而被跳过），或安装 `DeepSeek.OCR2.Assets.Python.linux-x64` 资产包携带便携运行时；便携 Python 自动下载仅支持 Windows
+- **其他 Linux / macOS**：需要预装 Python 3.10–3.13（启动时校验版本范围：低于 3.10 直接报错）
 - **首次运行**：会自动下载模型和依赖项，请耐心等待
 
 ## 快速开始
@@ -249,10 +271,10 @@ Core 包会把默认配置模板拷贝到引用方输出目录：
 
 ## 离线/资产包的运行时行为
 
-只要你的输出目录下存在这些路径（由 `DeepSeek.OCR2` meta 包或 `DeepSeek.OCR2.Bundled` 自动拷贝），运行时会自动优先使用离线资源：
+只要你的输出目录下存在这些路径（由 meta 包、平台资产包组合或 `Bundled` 单包自动拷贝），运行时会自动优先使用离线资源，资产探测按**当前平台 RID**（如 `win-x64` / `linux-x64`）进行：
 
-- `DeepSeek.OCR2/bundled/python/.../python.exe` 存在：优先使用随包 Python，不再下载
-- `DeepSeek.OCR2/bundled/wheels/win-x64/*.whl` 存在：自动作为离线 wheel 源并默认启用 `--no-index`（完全离线安装，无需手动设置 `PreferOfflineWheels`）
+- `DeepSeek.OCR2/bundled/python/<rid>/<version>/...` 存在（Windows 找 `python.exe`，Linux 找 `bin/python3`）：优先使用随包 Python，不再要求系统 Python；Linux 下还会自动补上可执行位（NuGet 还原不保留 unix 权限位）
+- `DeepSeek.OCR2/bundled/wheels/<rid>/*.whl` 存在：自动作为离线 wheel 源并默认启用 `--no-index`（完全离线安装，无需手动设置 `PreferOfflineWheels`；离线模式下 venv 引导也不访问 PyPI）
 - `DeepSeek.OCR2/bundled/models/DeepSeek-OCR-2` 存在且包含模型文件：当 `ModelName` 为默认值时，自动改为加载该离线目录
 
 目录结构（会被打入 `.nupkg` 并在引用方输出目录自动复制到 `DeepSeek.OCR2/bundled/`）：
@@ -261,13 +283,14 @@ Core 包会把默认配置模板拷贝到引用方输出目录：
 - `dotnet/src/DeepSeek.OCR2/Bundled/wheels/<rid>/*.whl`
 - `dotnet/src/DeepSeek.OCR2/Bundled/models/DeepSeek-OCR-2/...`
 
-准备 bundled 资产（会下载大量内容）：
+准备 bundled 资产（会下载大量内容；Windows 侧准备 win-x64，Linux 侧需 Docker 运行以在容器内解包与下载 wheels）：
 
 ```powershell
-pwsh .\dotnet\bundle\prepare-bundled-assets.ps1 -TorchPreset cpu -ModelId deepseek-ai/DeepSeek-OCR-2
+pwsh .\dotnet\bundle\prepare-bundled-assets.ps1 -TorchPreset cpu -ModelId deepseek-ai/DeepSeek-OCR-2        # win-x64
+pwsh .\dotnet\bundle\prepare-bundled-assets.ps1 -Rid linux-x64 -TorchPreset cpu -SkipModel                     # linux-x64（模型快照两平台共用）
 ```
 
-随后打包：
+随后打包（九个包全量，`-SkipLinuxAssets` 可在只发 Windows 时跳过 Linux 侧）：
 
 ```powershell
 pwsh .\dotnet\pack.ps1 -PackBundled

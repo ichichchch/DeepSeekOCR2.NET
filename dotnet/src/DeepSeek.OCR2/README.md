@@ -6,7 +6,8 @@ DeepSeek-OCR-2 的 .NET 客户端包：托管本地推理进程，直接用 C# �
 
 - 目标框架：`netstandard2.0`、`net8.0`、`net10.0`。
 - **Windows**：无需预装 Python，首次运行自动准备便携运行时、pip 安装依赖、拉取模型快照。
-- **Linux / macOS**：需自备 Python 3.10–3.13（启动时校验版本范围；钉选的 torch 2.6.0 / tokenizers 0.20.3 依赖最高只发到 cp313，3.14+ 无法安装）；便携运行时仅支持 Windows。
+- **Linux x64**：可预装 Python 3.10–3.13，或装 `DeepSeek.OCR2.Assets.Python.linux-x64`（python-build-standalone CPython 3.12.16 便携运行时）走完全离线路線。
+- **其他平台**：需自备 Python 3.10–3.13（启动时校验版本范围；钉选的 torch 2.6.0 / tokenizers 0.20.3 依赖最高只发到 cp313，3.14+ 无法安装）；便携运行时自动下载仅支持 Windows。
 
 ## 三条使用路线
 
@@ -140,11 +141,16 @@ CPU 部署提示：将 `DType` 设为 `"bfloat16"` 可把权重内存占用减�
 
 | 包 | 作用 |
 | --- | --- |
-| `DeepSeek.OCR2.Assets.Python.win-x64` | 便携 Python 运行时 |
-| `DeepSeek.OCR2.Assets.Wheels.win-x64` | 离线依赖 wheels |
-| `DeepSeek.OCR2.Assets.Model` | 模型快照 |
-| `DeepSeek.OCR2` | meta 包（= Core + 上述三个） |
-| `DeepSeek.OCR2.Bundled` | 单包离线分发 |
+| `DeepSeek.OCR2.Assets.Python.win-x64` | Windows 便携 Python 运行时 |
+| `DeepSeek.OCR2.Assets.Wheels.win-x64` | Windows 离线依赖 wheels |
+| `DeepSeek.OCR2.Assets.Python.linux-x64` | Linux x64 便携 Python 运行时 |
+| `DeepSeek.OCR2.Assets.Wheels.linux-x64` | Linux x64 离线依赖 wheels |
+| `DeepSeek.OCR2.Assets.Model` | 模型快照（平台无关） |
+| `DeepSeek.OCR2` | meta 包（= Core + win-x64 三个资产包，Windows 用） |
+| `DeepSeek.OCR2.Bundled` | Windows 单包离线分发 |
+| `DeepSeek.OCR2.Bundled.linux-x64` | Linux x64 单包离线分发 |
+
+Linux x64 没有 meta 包：直接引用 Core + `Assets.Python.linux-x64` + `Assets.Wheels.linux-x64` + `Assets.Model`，或单包 `Bundled.linux-x64`。
 
 ## 更多
 

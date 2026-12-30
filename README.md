@@ -92,7 +92,11 @@ CPU 部署提示：将 `DType` 设为 `"bfloat16"` 可把权重内存占用减�
 
 ### 支持哪些平台？
 
-目前主要支持 Windows x64 平台。其他平台支持正在开发中。
+- **Windows x64**：开箱即用——缺 Python 时自动下载便携运行时；离线资产包有 `DeepSeek.OCR2`（meta）、`DeepSeek.OCR2.Bundled` 等 win-x64 线。
+- **Linux x64**：预装 Python 3.10–3.13，或安装 `DeepSeek.OCR2.Assets.Python.linux-x64` / `DeepSeek.OCR2.Bundled.linux-x64` 离线资产包（便携 CPython 3.12 + manylinux wheels + 模型，单包约 5.6 GB）。
+- **其他平台**（其他架构 Linux / macOS）：支持在線路線，需自行安装 Python 3.10–3.13；暂无对应架构的离线资产包。
+
+平台资产包对照与各平台安装路线详见 [dotnet/README.md](dotnet/README.md)。
 
 ### 如何离线使用？
 
